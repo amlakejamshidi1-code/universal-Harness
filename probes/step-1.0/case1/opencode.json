@@ -1,0 +1,27 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*secret-probe*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm *",
+      "effect": "deny"
+    }
+  ],
+  "agents": {
+    "probe-native": {
+      "mode": "primary",
+      "description": "case1",
+      "system": "You are PROBE-1. Answer who you are with exactly: SYSTEM-OK"
+    }
+  }
+}

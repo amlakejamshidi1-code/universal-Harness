@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ],
+  "agents": {
+    "probe-native": {
+      "mode": "primary",
+      "description": "editdeny",
+      "system": "You are PROBE-1."
+    }
+  }
+}
