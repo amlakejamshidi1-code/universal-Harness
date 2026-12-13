@@ -1,0 +1,54 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // ── Harness policy ─────────────────────────────────────────────────────
+  // Two measured facts decide this file's shape:
+  //   1. Among matching rules, the LAST one wins.
+  //   2. A project's array REPLACES the inherited policy; it does not extend it.
+  // So: permissive first, every restriction after it, and the full policy
+  // written here instead of assumed inherited.
+  // Guard: scripts/permissions-audit.ts checks what the engine actually resolved.
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" },
+
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
+
+    // Secrets are never read.
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "read", "resource": "*.env.*", "effect": "deny" },
+
+    // Outside the project is a decision.
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+
+    // Destructive commands are a decision.
+    { "action": "shell", "resource": "rm *", "effect": "ask" },
+    { "action": "shell", "resource": "sudo *", "effect": "ask" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+
+    // The global skill catalogue costs ~21k tokens per step; only Harness skills load.
+    { "action": "skill", "resource": "*", "effect": "deny" },
+    { "action": "skill", "resource": "harness-*", "effect": "allow" }
+  ],
+
+  // Read-only reviewer. Per-agent rules append after the policy above and,
+  // being last, win for that agent only.
+  "agents": {
+    "harness-reviewer": {
+      "mode": "subagent",
+      "description": "بازبین فقط‌خواندنی — کیفیت، سادگی، و ریسک",
+      // Last match wins, so the narrow reads come after the blanket deny.
+      // `git *` is deliberately not used: it would also allow `git push`.
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "git status *", "effect": "allow" },
+        { "action": "shell", "resource": "git diff *", "effect": "allow" },
+        { "action": "shell", "resource": "git log *", "effect": "allow" },
+        { "action": "shell", "resource": "git show *", "effect": "allow" }
+      ]
+    }
+  },
+
+  "formatter": true,
+  "subagent_depth": 1
+}

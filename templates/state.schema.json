@@ -1,0 +1,31 @@
+{
+  "$comment": "Project record — the data model the Harness writes to .harness/projects/<slug>/state.json. Every field is required; an unknown value is the string \"(نامشخص)\", never an invention.",
+  "version": 1,
+  "fields": {
+    "id": "stable slug, ascii, kebab-case",
+    "name": "the name the user calls it by",
+    "category": "software | learning | research | business | technical | writing | data | planning",
+    "subCategories": "array, may be empty",
+    "level": "L1 | L2 | L3",
+    "objective": "one sentence: what the user wants to exist",
+    "finalOutput": "what is true when this is done",
+    "audience": "for whom",
+    "constraints": "array of hard limits (time, money, tech, language)",
+    "assumptions": "array of {text, status: confirmed|assumed}",
+    "decisions": "array of {date, decision, reason}",
+    "blueprint": "path to blueprint.md",
+    "milestones": "array of {id, title, acceptance}",
+    "tasks": "array of {id, title, status: todo|doing|blocked|done, evidence}",
+    "artifacts": "array of paths produced",
+    "research": "array of {claim, source, confidence}",
+    "verifications": "array of {what, label: PASS|FAIL|NOT RUN|ASK, evidence}",
+    "openIssues": "array of strings",
+    "lessons": "array of strings",
+    "updatedAt": "ISO timestamp"
+  },
+  "isolation": [
+    "One directory per project. No file is shared between two projects.",
+    "Global user preferences live outside; project facts never leak into them.",
+    "Reuse across projects is by reference (a path), never by copy of another project's state."
+  ]
+}

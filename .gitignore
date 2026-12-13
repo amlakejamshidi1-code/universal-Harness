@@ -1,0 +1,14 @@
+# Secrets — never committed
+.env
+.env.*
+!.env.example
+
+# Local project records (per-machine state)
+.harness/
+
+# Node / bun
+node_modules/
+
+# Test output
+/tmp/
+*.log

@@ -1,0 +1,46 @@
+# Universal Harness — project instructions
+
+This repository is a **Universal Project Harness** for OpenCode: it turns a goal
+expressed in natural language into a structured, executed, verified and recorded
+project. It is not limited to software.
+
+## Language
+
+- Every user-facing word is **Persian (فارسی)** — natural Iranian Persian, not bookish prose.
+- Keep code, commands, file paths, identifiers, API and library names untouched.
+- Raw tool output stays as the tool printed it; the explanation around it is Persian.
+- Internal agent-to-agent handoffs may use English when it is denser.
+- An explicit request for another language applies to that task only; return to Persian after.
+
+## Working rules
+
+- **Verify, never assume.** Every capability is proven against the installed engine, not documentation. An unrun test is not a passed test.
+- **Never state a completion that no tool evidence supports.** "Should work" is not a result.
+- **Do not overwrite existing work.** Do not delete without approval.
+- **Do not touch the global config** at `~/.config/opencode/`. Development is project-scoped only.
+- **Never write secrets** into any file. Never echo a key.
+- One phase at a time; stop at the approval checkpoint and report.
+
+## Architecture in one breath
+
+- The **primary agent `harness`** owns intake, classification, routing and the final word.
+- Seven **subagents** do one job each. The chain is **flat**: `harness` calls them directly, because the engine refuses nesting past depth 1.
+- Work is sized by level: **L1** (answer / small edit), **L2** (plan → build → verify), **L3** (fan out to several specialists).
+- **Modules** are declarative (`modules/<category>/module.json`); the core never learns a technology.
+
+## Writing code here
+
+- TypeScript, run with `bun`. Never npm/npx, never `.sh` scripts.
+- Structured output is JSON on stdout so another step can consume it.
+- Scripts live in `scripts/`; they never write outside the project.
+
+## Token budget
+
+- The floor is set by the engine plus this file. Keep every addition small.
+- No new skill unless it removes a real gap; each one costs on every step.
+- Prefer one instruction file over repeating the same policy in eight prompts.
+
+## Definition of done
+
+A change is done when: the file exists, the engine reads it, a probe shows the
+behaviour, and the report says what was measured and what was not.

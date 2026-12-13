@@ -1,0 +1,48 @@
+{
+  "$comment": "Model routing per work level. No provider or model is hardcoded: every value is a placeholder resolved from the environment by scripts/routing.ts. An unset placeholder means 'inherit the session model', never a guessed fallback.",
+  "version": 1,
+  "levels": {
+    "L1": {
+      "label": "پاسخ یا تغییر کوچک",
+      "agents": [
+        "harness"
+      ],
+      "model": "{env:UH_MODEL_LIGHT}",
+      "budget": "budget.L1"
+    },
+    "L2": {
+      "label": "چند گام: برنامه → ساخت → بررسی",
+      "agents": [
+        "harness",
+        "harness-planner",
+        "harness-builder",
+        "harness-tester"
+      ],
+      "model": "{env:UH_MODEL_MAIN}",
+      "budget": "budget.L2"
+    },
+    "L3": {
+      "label": "چند تخصص موازی",
+      "agents": [
+        "harness",
+        "harness-planner",
+        "harness-researcher",
+        "harness-builder",
+        "harness-tester",
+        "harness-reviewer"
+      ],
+      "model": "{env:UH_MODEL_HEAVY}",
+      "budget": "budget.L3"
+    }
+  },
+  "categoryDefault": {
+    "software": "L2",
+    "learning": "L3",
+    "research": "L2",
+    "business": "L2",
+    "technical": "L2",
+    "writing": "L1",
+    "data": "L2",
+    "planning": "L1"
+  }
+}

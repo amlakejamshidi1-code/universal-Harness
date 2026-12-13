@@ -1,0 +1,23 @@
+{
+  "$comment": "Token ceilings per work level. Measured on this engine: the floor is ~25.5k input tokens per step with the Harness policy applied (the full global skill catalogue adds ~21k). A plan whose first step already exceeds its level's ceiling is misfiled, not fast.",
+  "version": 1,
+  "budget": {
+    "L1": {
+      "maxInputTokensPerStep": 40000,
+      "maxSteps": 6
+    },
+    "L2": {
+      "maxInputTokensPerStep": 60000,
+      "maxSteps": 20
+    },
+    "L3": {
+      "maxInputTokensPerStep": 80000,
+      "maxSteps": 40
+    }
+  },
+  "measured": {
+    "floorInputTokensPerStep": 25564,
+    "measuredAt": "2026-12-13",
+    "engine": "0.0.0-dev-1428"
+  }
+}
