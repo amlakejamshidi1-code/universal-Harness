@@ -1,0 +1,380 @@
+{
+  "$comment": "Discovery question bank. Declarative on purpose: the engine scores questions, it does not know a domain. Each question names the state fact it fills, so a fact already known is never asked again. priority = how much a wrong assumption costs; effort = how hard the answer is for the user; skipIf = fact states that make the question pointless. Adding a category is a JSON edit.",
+  "version": 1,
+  "thresholds": {
+    "ask": 2,
+    "stop": 1.2,
+    "maxQuestions": 6
+  },
+  "questions": [
+    {
+      "id": "q.final-output",
+      "categories": "*",
+      "priority": 10,
+      "effort": 1,
+      "question": "وقتی این کار تمام شد، دقیقاً چه چیزی باید وجود داشته باشد که امروز نیست؟",
+      "why": "بدون خروجی نهایی، هر برنامه‌ای ممکن است درست به نظر برسد و کار اشتباهی بسازد.",
+      "fills": "finalOutput",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.audience",
+      "categories": "*",
+      "priority": 8,
+      "effort": 1,
+      "question": "این برای چه کسی است — خودت، یک مشتری، یا مخاطب عام؟",
+      "why": "مخاطب لحن، سطح و معیار پذیرش را عوض می‌کند.",
+      "fills": "audience",
+      "kind": "choice",
+      "options": [
+        "خودم",
+        "یک مشتری مشخص",
+        "مخاطب عام"
+      ],
+      "essential": false
+    },
+    {
+      "id": "q.deadline",
+      "categories": "*",
+      "priority": 7,
+      "effort": 1,
+      "question": "چه زمانی باید آماده باشد؟ (یک تاریخ، یا «عجله‌ای نیست»)",
+      "why": "زمان، دامنه را تعیین می‌کند؛ دامنه‌ای که در زمان نمی‌گنجد باید همین حالا کوچک شود.",
+      "fills": "constraints.deadline",
+      "kind": "text",
+      "essential": false
+    },
+    {
+      "id": "q.resources",
+      "categories": "*",
+      "priority": 6,
+      "effort": 2,
+      "question": "چه چیزی همین حالا در دسترس داری — وقت در هفته، بودجه، مهارت، ابزار؟",
+      "why": "پلنی که به منابعی تکیه کند که وجود ندارند، از روز اول شکست خورده است.",
+      "fills": "constraints.resources",
+      "kind": "text",
+      "essential": false
+    },
+    {
+      "id": "q.sw.problem",
+      "categories": [
+        "software"
+      ],
+      "priority": 10,
+      "effort": 2,
+      "question": "این نرم‌افزار چه دردی را حل می‌کند، و امروز همان کار چطور انجام می‌شود؟",
+      "why": "اگر جایگزین امروزی روشن نباشد، معلوم نیست محصول چیزی را بهتر می‌کند.",
+      "fills": "problem",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.sw.users",
+      "categories": [
+        "software"
+      ],
+      "priority": 9,
+      "effort": 2,
+      "question": "کاربر اصلی کیست و در روز اول دقیقاً چه کاری باید بتواند بکند؟",
+      "why": "یک مسیر کاربری روشن، دامنهٔ نسخهٔ اول را از حدس به واقعیت می‌برد.",
+      "fills": "requirements.firstFlow",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.sw.stack",
+      "categories": [
+        "software",
+        "technical"
+      ],
+      "priority": 6,
+      "effort": 2,
+      "question": "زبان یا فناوری خاصی در ذهن داری، یا انتخابش با من؟",
+      "why": "انتخاب فناوری بعداً گران عوض می‌شود؛ ولی اگر آزاد است، انتخاب بی‌دلیل خاص نکن.",
+      "fills": "constraints.stack",
+      "kind": "choice",
+      "options": [
+        "خودم می‌گویم",
+        "با تو",
+        "مهم نیست"
+      ],
+      "essential": false,
+      "skipIf": {
+        "constraints.stack": "*"
+      }
+    },
+    {
+      "id": "q.sw.existing",
+      "categories": [
+        "software",
+        "technical"
+      ],
+      "priority": 8,
+      "effort": 1,
+      "question": "از صفر ساخته می‌شود یا روی چیزی که همین حالا داری؟",
+      "why": "کار روی کد موجود یعنی خواندن و نگه‌داشتن الگوی آن، نه ساختن دوباره.",
+      "fills": "greenfield",
+      "kind": "choice",
+      "options": [
+        "از صفر",
+        "روی پروژهٔ موجود"
+      ],
+      "essential": true
+    },
+    {
+      "id": "q.lrn.current",
+      "categories": [
+        "learning"
+      ],
+      "priority": 10,
+      "effort": 1,
+      "question": "الان در این موضوع کجایی — صفر، کمی آشنا، یا متوسط؟",
+      "why": "سطح شروع، اولین قدم را تعیین می‌کند؛ قدم اشتباه یا توهین است یا سرگیجه.",
+      "fills": "currentLevel",
+      "kind": "choice",
+      "options": [
+        "از صفر",
+        "کمی آشنا",
+        "متوسط",
+        "پیشرفته"
+      ],
+      "essential": true
+    },
+    {
+      "id": "q.lrn.why",
+      "categories": [
+        "learning"
+      ],
+      "priority": 9,
+      "effort": 2,
+      "question": "این را برای چه می‌خواهی — کار، پروژه، یا فقط کنجکاوی؟",
+      "why": "هدف یادگیری تعیین می‌کند چه چیزی را می‌شود حذف کرد؛ مسیر بدون هدف همه‌چیز را شامل می‌شود.",
+      "fills": "learningGoal",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.lrn.time",
+      "categories": [
+        "learning"
+      ],
+      "priority": 8,
+      "effort": 1,
+      "question": "در هفته چقدر وقت واقعی داری؟ (نه آنچه دوست داری داشته باشی)",
+      "why": "برنامهٔ یادگیری که با وقت واقعی نخواند، رها می‌شود.",
+      "fills": "constraints.weeklyHours",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.lrn.proof",
+      "categories": [
+        "learning"
+      ],
+      "priority": 7,
+      "effort": 2,
+      "question": "چطور بفهمیم یاد گرفته‌ای — چه کاری باید بتوانی انجام بدهی؟",
+      "why": "معیار «می‌توانم» با «می‌دانم» فرق دارد؛ فقط اولی اندازه‌گرفتنی است.",
+      "fills": "finalOutput",
+      "kind": "text",
+      "essential": false
+    },
+    {
+      "id": "q.res.question",
+      "categories": [
+        "research"
+      ],
+      "priority": 10,
+      "effort": 2,
+      "question": "سؤال اصلی تحقیق را در یک جمله چه می‌نویسی؟",
+      "why": "پژوهش بدون سؤال مشخص، جمع‌آوری تصادفی است.",
+      "fills": "objective",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.res.evidence",
+      "categories": [
+        "research"
+      ],
+      "priority": 9,
+      "effort": 2,
+      "question": "چه چیزی را شاهد قبول داری — مقالهٔ علمی، مستند رسمی، یا تجربهٔ عملی؟",
+      "why": "سطح شاهد، حجم کار و اعتبار نتیجه را تعیین می‌کند.",
+      "fills": "evidenceBar",
+      "kind": "choice",
+      "options": [
+        "فقط منابع رسمی",
+        "رسمی + تجربهٔ عملی",
+        "هر منبع معقولی"
+      ],
+      "essential": true
+    },
+    {
+      "id": "q.res.depth",
+      "categories": [
+        "research"
+      ],
+      "priority": 7,
+      "effort": 1,
+      "question": "خروجی پژوهش یک صفحه خلاصه است یا گزارش کامل با منابع؟",
+      "why": "طول خروجی، هزینهٔ گردآوری را چند برابر می‌کند.",
+      "fills": "finalOutput",
+      "kind": "choice",
+      "options": [
+        "خلاصهٔ یک‌صفحه‌ای",
+        "گزارش کامل"
+      ],
+      "essential": false
+    },
+    {
+      "id": "q.biz.customer",
+      "categories": [
+        "business"
+      ],
+      "priority": 10,
+      "effort": 2,
+      "question": "اولین مشتری واقعی چه کسی است، و از کجا پیدایش می‌کنی؟",
+      "why": "کسب‌وکار بدون یک مشتری نام‌دار، فرضیه است نه برنامه.",
+      "fills": "audience",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.biz.revenue",
+      "categories": [
+        "business"
+      ],
+      "priority": 9,
+      "effort": 2,
+      "question": "درآمد از کجا می‌آید و اولین عددش چه زمانی می‌رسد؟",
+      "why": "مدل درآمدی که دیر جواب بدهد، هزینهٔ زندگی را نمی‌پوشاند.",
+      "fills": "revenueModel",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.biz.cost",
+      "categories": [
+        "business"
+      ],
+      "priority": 8,
+      "effort": 2,
+      "question": "چه هزینه‌ای همین حالا برای شروع لازم است؟",
+      "why": "شروع بدون دانستن هزینه، تعهد بدون بودجه است.",
+      "fills": "constraints.budget",
+      "kind": "text",
+      "essential": false
+    },
+    {
+      "id": "q.wrt.audience",
+      "categories": [
+        "writing"
+      ],
+      "priority": 9,
+      "effort": 1,
+      "question": "خواننده کیست و بعد از خواندن چه باید بفهمد یا انجام بدهد؟",
+      "why": "متن بدون خوانندهٔ مشخص، دفتر خاطرات است.",
+      "fills": "audience",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.wrt.scope",
+      "categories": [
+        "writing"
+      ],
+      "priority": 8,
+      "effort": 1,
+      "question": "چه طولی و چه قالبی — مقاله، راهنما، یا فصل کتاب؟",
+      "why": "قالب، ساختار را تعیین می‌کند؛ ساختار بعداً عوض نمی‌شود، بازنویسی می‌شود.",
+      "fills": "finalOutput",
+      "kind": "choice",
+      "options": [
+        "مقاله",
+        "راهنمای گام‌به‌گام",
+        "فصل کتاب"
+      ],
+      "essential": false
+    },
+    {
+      "id": "q.dat.source",
+      "categories": [
+        "data"
+      ],
+      "priority": 10,
+      "effort": 1,
+      "question": "داده از کجاست و همین حالا در دسترس است؟",
+      "why": "تحلیل بدون دادهٔ واقعی، تمرین است نه نتیجه.",
+      "fills": "dataSource",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.dat.question",
+      "categories": [
+        "data"
+      ],
+      "priority": 9,
+      "effort": 2,
+      "question": "چه سؤالی از این داده داری؟ (نه «چه چیزی در داده هست»)",
+      "why": "بدون سؤال، هر نموداری جواب به نظر می‌رسد.",
+      "fills": "objective",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.tec.target",
+      "categories": [
+        "technical"
+      ],
+      "priority": 10,
+      "effort": 1,
+      "question": "روی چه ماشین یا سرویسی قرار است اجرا شود؟",
+      "why": "پیکربندی برای ماشین ناشناخته، حدس است.",
+      "fills": "target",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.tec.rollback",
+      "categories": [
+        "technical"
+      ],
+      "priority": 9,
+      "effort": 2,
+      "question": "اگر خراب شد، چطور برگردیم به وضعیت امروز؟",
+      "why": "تغییر زیرساخت بدون راه برگشت، ریسک قطعی است.",
+      "fills": "rollback",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.pln.decision",
+      "categories": [
+        "planning"
+      ],
+      "priority": 10,
+      "effort": 2,
+      "question": "چه تصمیمی باید گرفته شود، و چه چیزی آن را سخت کرده؟",
+      "why": "برنامه‌ریزی برای تصمیمی که سخت نیست، وقت تلف‌کردن است.",
+      "fills": "objective",
+      "kind": "text",
+      "essential": true
+    },
+    {
+      "id": "q.pln.options",
+      "categories": [
+        "planning"
+      ],
+      "priority": 8,
+      "effort": 2,
+      "question": "گزینه‌های روی میز کدام‌اند؟",
+      "why": "تصمیم بدون گزینه، فقط تأیید یک انتخاب از پیش‌شده است.",
+      "fills": "options",
+      "kind": "text",
+      "essential": true
+    }
+  ]
+}

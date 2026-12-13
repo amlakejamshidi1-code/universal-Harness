@@ -17,13 +17,36 @@
     { "action": "read", "resource": "*.env", "effect": "deny" },
     { "action": "read", "resource": "*.env.*", "effect": "deny" },
 
-    // Outside the project is a decision.
+    // Outside the project is a decision. MEASURED, not assumed:
+    //   - in a non-interactive run (`opencode run`), any rule that resolves to
+    //     "ask" is REFUSED, not granted, so this line is real containment;
+    //   - `external_directory` alone is NOT enough. A shell command inside the
+    //     project boundary writes anywhere, and the harness agent did exactly
+    //     that: `bun -e fs.writeFileSync("/home/.../Opencode Projects/x")`
+    //     succeeded through `execute -> shell`. So edit and read are scoped too.
     { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "edit", "resource": "/*", "effect": "ask" },
+    { "action": "read", "resource": "/*", "effect": "ask" },
 
     // Destructive commands are a decision.
     { "action": "shell", "resource": "rm *", "effect": "ask" },
     { "action": "shell", "resource": "sudo *", "effect": "ask" },
     { "action": "shell", "resource": "git push *", "effect": "ask" },
+
+    // Shell has no directory sandbox on this engine: a command runs with the
+    // user's full filesystem rights. The realistic boundary is therefore the
+    // parent folder, matched inside the command text. Measured: a bare
+    // "Opencode Projects" string in the command is enough to stop the write,
+    // because in a headless run "ask" is a refusal.
+    { "action": "shell", "resource": "*Opencode Projects*", "effect": "ask" },
+    { "action": "shell", "resource": "*~/*", "effect": "ask" },
+
+    // MEASURED HOLE, now closed: the parent-folder text rule above was bypassed
+    // by a relative path. `printf hi > ../x.txt` contains no "Opencode Projects"
+    // string, so it matched nothing and left the project — verified by probe.
+    // Traversal is the escape hatch, so it is blocked as text. This is a text
+    // boundary, not a sandbox: it stops the ordinary path, not a determined one.
+    { "action": "shell", "resource": "*../*", "effect": "ask" },
 
     // The global skill catalogue costs ~21k tokens per step; only Harness skills load.
     { "action": "skill", "resource": "*", "effect": "deny" },

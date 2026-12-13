@@ -1,0 +1,70 @@
+{
+  "$comment": "Second holdout, written after the lexicon was frozen for this phase. Nothing here was read while tuning. Its purpose is to see whether the two earlier sets were fitted to.",
+  "version": 1,
+  "cases": [
+    {
+      "text": "می‌خواهم یک فروشگاه اینترنتی برای لوازم خانگی بسازم",
+      "expect": "software"
+    },
+    {
+      "text": "می‌خواهم برای عروسی خواهرم یک ویدیو تدوین کنم",
+      "expect": "writing"
+    },
+    {
+      "text": "چه تفاوتی بین Redis و Memcached هست",
+      "expect": "research"
+    },
+    {
+      "text": "می‌خواهم در شش ماه آینده یک محصول دیجیتال بفروشم",
+      "expect": "business"
+    },
+    {
+      "text": "پورت ۸۰ روی سرور جدید را باز کن",
+      "expect": "technical"
+    },
+    {
+      "text": "این جدول اکسل را به تحلیل ماهانه تبدیل کن",
+      "expect": "data"
+    },
+    {
+      "text": "می‌خواهم برای مصاحبه کاری آماده شوم",
+      "expect": "learning"
+    },
+    {
+      "text": "برای سال آینده چه اهدافی بگذارم",
+      "expect": "planning"
+    },
+    {
+      "text": "یک صفحه بدون خطا برای ثبت نظر کاربران بساز",
+      "expect": "software"
+    },
+    {
+      "text": "این لاگ‌ها را بخوان و بگو چه خطایی تکرار می‌شود",
+      "expect": "data"
+    },
+    {
+      "text": "می‌خواهم بدانم بازار لوازم خانگی چقدر رقابتی است",
+      "expect": "research"
+    },
+    {
+      "text": "می‌خواهم طراحی رابط کاربری را یاد بگیرم",
+      "expect": "learning"
+    },
+    {
+      "text": "برای دوره‌ام یک متن تبلیغاتی بنویس",
+      "expect": "writing"
+    },
+    {
+      "text": "می‌خواهم یک تیم فروش راه بیندازم",
+      "expect": "business"
+    },
+    {
+      "text": "زمان‌بندی کارهای این هفته را مرتب کن",
+      "expect": "planning"
+    },
+    {
+      "text": "سرتیفیکیت SSL تمدید شده؟ بررسی کن",
+      "expect": "technical"
+    }
+  ]
+}

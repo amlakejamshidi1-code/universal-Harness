@@ -1,0 +1,86 @@
+{
+  "$comment": "Holdout set, written AFTER the first tuning pass and never used to tune the lexicon. Any accuracy measured here is the honest number; the 24-case set is now training data. Keep the two files separate and never move a case from here into training without recording that the holdout shrank.",
+  "version": 1,
+  "cases": [
+    {
+      "text": "می‌خواهم مکانیزم قفل را در این برنامه پیدا کنم",
+      "expect": "software"
+    },
+    {
+      "text": "لطفاً یک راهنمای شروع برای تیمم آماده کن",
+      "expect": "writing"
+    },
+    {
+      "text": "می‌خواهم بدانم این کتابخانه هنوز نگهداری می‌شود یا نه",
+      "expect": "research"
+    },
+    {
+      "text": "برای این ماه چه کاری را اول انجام بدهم",
+      "expect": "planning"
+    },
+    {
+      "text": "می‌خواهم یک اپ موبایل برای رزرو نوبت بسازم",
+      "expect": "software"
+    },
+    {
+      "text": "می‌خواهم اصول ownership در Rust را عمیق یاد بگیرم",
+      "expect": "learning"
+    },
+    {
+      "text": "این سرور مرتب قطع می‌شود، پیکربندی‌اش را درست کن",
+      "expect": "technical"
+    },
+    {
+      "text": "داده‌های فروش سه ماه گذشته را مقایسه کن",
+      "expect": "data"
+    },
+    {
+      "text": "می‌خواهم برای محصولم یک صفحه فرود بنویسم",
+      "expect": "writing"
+    },
+    {
+      "text": "چه چیزی باعث شد این فروشگاه مشتری از دست بدهد",
+      "expect": "business"
+    },
+    {
+      "text": "می‌خواهم یک پادکست راه بیندازم",
+      "expect": "business"
+    },
+    {
+      "text": "یک تست خودکار برای این فرم بنویس",
+      "expect": "software"
+    },
+    {
+      "text": "می‌خواهم بفهمم چرا این کوئری کند است",
+      "expect": "learning"
+    },
+    {
+      "text": "دربارهٔ بازار CRM در ایران چه می‌دانیم",
+      "expect": "research"
+    },
+    {
+      "text": "ساختار پوشه‌های پروژه را مرتب کن",
+      "expect": "software"
+    },
+    {
+      "text": "می‌خواهم هزینه‌های ماهانه‌ام را ببینم",
+      "expect": "data"
+    },
+    {
+      "text": "برای پاییز چه برنامه‌ای بریزم",
+      "expect": "planning"
+    },
+    {
+      "text": "این فرم ثبت‌نام خطا می‌دهد",
+      "expect": "software"
+    },
+    {
+      "text": "می‌خواهم یک دورهٔ آموزش TypeScript بسازم",
+      "expect": "learning"
+    },
+    {
+      "text": "کلیدهای SSH را روی سرور تازه بگذار",
+      "expect": "technical"
+    }
+  ]
+}

@@ -59,6 +59,26 @@ const REQUIREMENTS: Requirement[] = [
     why: "Deleting is destructive; a headless run must not do it silently.",
     rule: { action: "shell", resource: "rm *", effect: "ask" },
   },
+  {
+    id: "edit-scoped",
+    why: "A headless run cannot ask, so 'ask' is the only way to stop a write outside the project. Added after a probe wrote into a sibling project.",
+    rule: { action: "edit", resource: "/*", effect: "ask" },
+  },
+  {
+    id: "read-scoped",
+    why: "Reading is not writing, but reading another project's state is still crossing a boundary.",
+    rule: { action: "read", resource: "/*", effect: "ask" },
+  },
+  {
+    id: "shell-cannot-leave",
+    why: "Shell has no directory sandbox; the parent folder is matched inside the command text. Without this the edit scoping above is bypassable.",
+    rule: { action: "shell", resource: "*Opencode Projects*", effect: "ask" },
+  },
+  {
+    id: "no-traversal",
+    why: "Measured bypass: 'printf hi > ../x.txt' contains no absolute path, so the parent-folder rule never matched and the write left the project. Traversal is blocked as text too.",
+    rule: { action: "shell", resource: "*../*", effect: "ask" },
+  },
 ];
 
 /** Last matching rule wins in the engine; this mirrors that resolution. */

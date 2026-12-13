@@ -34,6 +34,22 @@ project. It is not limited to software.
 - Structured output is JSON on stdout so another step can consume it.
 - Scripts live in `scripts/`; they never write outside the project.
 
+## The intake loop
+
+Intake is a script loop, not a conversation the agent improvises. In order:
+
+```
+bun scripts/classify.ts --json "<the user's words>"   # category, level, deciding words
+bun scripts/project.ts init "<name>" --objective "..." # record; never overwrites
+bun scripts/discovery.ts next <id>                    # ONE question, or a reason to stop
+bun scripts/discovery.ts answer <id> <qid> "<answer>"  # record, then next
+```
+
+- **Intake never builds.** A project is registered before anything is made. "OK, starting now" is a failed intake response — intake answers with one question.
+- **The classifier is the first opinion, not the last word.** The agent may override a wrong category, but only by recording the override and its reason (`project.ts decide`). A silent override is a bug.
+- **Unknown is a value.** A field nobody answered is `(نامشخص)`; it is never filled with a plausible guess.
+- **Stopping is a result.** When no question would change the plan, the engine stops and records what it assumed instead of asking a seventh question.
+
 ## Token budget
 
 - The floor is set by the engine plus this file. Keep every addition small.

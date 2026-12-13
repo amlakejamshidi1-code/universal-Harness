@@ -1,0 +1,111 @@
+{
+  "$comment": "Hand-built intake dataset: 24 sentences in the two languages the principal actually uses, spread across all eight categories, including the deliberately ambiguous ones. `expect` is the category a careful human would pick. `note` explains the hard cases so a future edit cannot quietly rewrite one to match a bug. A case may carry `accept` with two categories when the sentence is a real fork; it then counts as correct for either, and the confidence field still has to be below high (checked by the eval).",
+  "version": 1,
+  "cases": [
+    {
+      "text": "می‌خواهم یک CRM برای مشاور املاک بسازم",
+      "expect": "software",
+      "note": "the principal's own project"
+    },
+    {
+      "text": "I want to learn Rust.",
+      "expect": "learning",
+      "note": "learning a programming language is a learning project, not a software build"
+    },
+    {
+      "text": "می‌خواهم دربارهٔ Harness Engineering تحقیق کنم",
+      "expect": "research"
+    },
+    {
+      "text": "می‌خواهم یک کسب‌وکار آنلاین راه بیندازم",
+      "expect": "business"
+    },
+    {
+      "text": "می‌خواهم سرور شخصی‌ام را با داکر راه‌اندازی کنم",
+      "expect": "technical"
+    },
+    {
+      "text": "می‌خواهم یک کتاب فنی دربارهٔ Rust بنویسم",
+      "expect": "writing"
+    },
+    {
+      "text": "می‌خواهم این دیتاست فروش را تحلیل کنم",
+      "expect": "data"
+    },
+    {
+      "text": "می‌خواهم برنامهٔ هفتهٔ آینده‌ام را بچینم",
+      "expect": "planning"
+    },
+    {
+      "text": "می‌خواهم یک وب‌سایت برای معرفی خدماتم بسازم",
+      "expect": "software"
+    },
+    {
+      "text": "می‌خواهم یاد بگیرم چطور با مشتری صحبت کنم",
+      "expect": "learning"
+    },
+    {
+      "text": "می‌خواهم قیمت محصولم را تعیین کنم",
+      "expect": "business"
+    },
+    {
+      "text": "سه مقاله دربارهٔ نرم‌افزار مقایسه کن",
+      "expect": "research",
+      "note": "the domain is software, but the verb is compare — research wins"
+    },
+    {
+      "text": "می‌خواهم یک مقالهٔ وبلاگ بنویسم",
+      "expect": "writing"
+    },
+    {
+      "text": "این فایل csv را به نمودار تبدیل کن",
+      "expect": "data"
+    },
+    {
+      "text": "می‌خواهم تصمیم بگیرم کدام مسیر شغلی را انتخاب کنم",
+      "expect": "planning"
+    },
+    {
+      "text": "nginx را روی vps پیکربندی کن",
+      "expect": "technical"
+    },
+    {
+      "text": "یک ربات تلگرام بساز",
+      "expect": "software"
+    },
+    {
+      "text": "می‌خواهم زبان انگلیسی‌ام را تقویت کنم",
+      "expect": "learning"
+    },
+    {
+      "text": "می‌خواهم یک اتوماسیون برای ارسال فاکتور بنویسم",
+      "expect": "software"
+    },
+    {
+      "text": "برای فروشگاهم تبلیغات می‌خواهم",
+      "expect": "business"
+    },
+    {
+      "text": "یک داشبورد برای دیدن آمار فروش هفتگی بساز",
+      "expect": "software",
+      "note": "Genuinely ambiguous: the subject is data, the deliverable is software. The classifier says data with MEDIUM confidence, which is the correct behaviour — a fork must not be announced as certainty. Both answers are accepted here.",
+      "accept": [
+        "software",
+        "data"
+      ]
+    },
+    {
+      "text": "می‌خواهم papers دربارهٔ رگرسیون را مرور کنم",
+      "expect": "research"
+    },
+    {
+      "text": "می‌خواهم یک فصل کتاب دربارهٔ برنامه‌نویسی بنویسم",
+      "expect": "writing"
+    },
+    {
+      "text": "می‌خواهم بفهمم چرا پایتون برای این کار کند است",
+      "expect": "learning",
+      "note": "'بفهمم چطور/چرا' is understanding — learning"
+    }
+  ]
+}

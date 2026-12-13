@@ -12,3 +12,7 @@ node_modules/
 # Test output
 /tmp/
 *.log
+
+# Raw probe transcripts: a session dump carries absolute paths and whatever the
+# agent read. The probe script and its README stay; the dumps do not.
+probes/**/out-*.txt
