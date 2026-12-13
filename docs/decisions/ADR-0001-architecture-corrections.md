@@ -2,32 +2,32 @@
 
 - **تاریخ:** 2026-12-13
 - **وضعیت:** پذیرفته‌شده
-- **مرجع:** \`docs/research-report.md\` §۴
+- **مرجع:** `docs/research-report.md` §۴
 
 ## زمینه
 
-هفت تناقض بین \`PROJECT_SPEC.md\` و قابلیت‌های واقعی موتور OpenCode (Rune \`0.0.0-dev-1428\`) شناسایی شد. spec §15 صریح می‌گوید معماری را بی‌صدا جایگزین نکن و اگر قابلیتی قابل پیاده‌سازی نیست، محدودیت را مستند کن. این ADR همان مستند است.
+هفت تناقض بین `PROJECT_SPEC.md` و قابلیت‌های واقعی موتور OpenCode (Rune `0.0.0-dev-1428`) شناسایی شد. spec §15 صریح می‌گوید معماری را بی‌صدا جایگزین نکن و اگر قابلیتی قابل پیاده‌سازی نیست، محدودیت را مستند کن. این ADR همان مستند است.
 
 ## تصمیم‌ها
 
 | # | تصمیم | دلیل | وضعیت |
 |---|---|---|---|
-| C1 | \`workflows/*.md\` به \`.opencode/commands/\` نگاشت می‌شود | OpenCode primitive به نام workflow ندارد؛ Command تنها ورودی تعاملی واقعی است | پذیرفته |
-| C2 | اسکریپت‌ها \`.ts\` باشند نه \`.sh\` | قانون پروژه TypeScript + نیاز به خروجی JSON ساختاریافته (spec §6) | پذیرفته |
-| C3 | delegation ناهمگام طراحی شود | subagent در V2 همیشه background است؛ فراخوانی فوراً \`sessionID\` برمی‌گرداند | پذیرفته |
-| C4 | هر ماژول یک \`module.json\` declarative دارد | spec §5.5: core نباید پیاده‌سازی ماژول را بفهمد | پذیرفته |
-| C5 | \`install.ts\` سه حالت: \`--dry-run\` (پیش‌فرض)، \`--project\`, \`--global\` | spec §10: بدون نصب گلوبال در توسعهٔ اولیه | پذیرفته |
-| C6 | Model routing با \`{env:VAR}\`، بدون هاردکد provider | spec §7 + واقعیت: provider رسمی Anthropic/OpenAI نصب نیست | پذیرفته |
-| C7 | Skill های موجود بازسازی نمی‌شوند؛ فقط \`stack-detection\` و \`quality-gate\` ساخته می‌شود | spec §13 قانون ۸ (پرهیز از تکرار) + بودجهٔ توکن | **تعدیل** |
+| C1 | `workflows/*.md` به `.opencode/commands/` نگاشت می‌شود | OpenCode primitive به نام workflow ندارد؛ Command تنها ورودی تعاملی واقعی است | پذیرفته |
+| C2 | اسکریپت‌ها `.ts` باشند نه `.sh` | قانون پروژه TypeScript + نیاز به خروجی JSON ساختاریافته (spec §6) | پذیرفته |
+| C3 | delegation ناهمگام طراحی شود | subagent در V2 همیشه background است؛ فراخوانی فوراً `sessionID` برمی‌گرداند | پذیرفته |
+| C4 | هر ماژول یک `module.json` declarative دارد | spec §5.5: core نباید پیاده‌سازی ماژول را بفهمد | پذیرفته |
+| C5 | `install.ts` سه حالت: `--dry-run` (پیش‌فرض)، `--project`, `--global` | spec §10: بدون نصب گلوبال در توسعهٔ اولیه | پذیرفته |
+| C6 | Model routing با `{env:VAR}`، بدون هاردکد provider | spec §7 + واقعیت: provider رسمی Anthropic/OpenAI نصب نیست | پذیرفته |
+| C7 | Skill های موجود بازسازی نمی‌شوند؛ فقط `stack-detection` و `quality-gate` ساخته می‌شود | spec §13 قانون ۸ (پرهیز از تکرار) + بودجهٔ توکن | **تعدیل** |
 
 ## تعدیل C7
 
 بررسی نشان داد کانفیگ گلوبال از قبل این skill ها را دارد:
 
-- \`requesting-code-review\` ← جایگزین skill \`code-review\`
-- \`systematic-debugging\` ← جایگزین skill \`debugging\`
-- \`test-driven-development\` ← جایگزین skill \`testing\`
-- \`simplify-code\` ← نزدیک به \`performance\`
+- `requesting-code-review` ← جایگزین skill `code-review`
+- `systematic-debugging` ← جایگزین skill `debugging`
+- `test-driven-development` ← جایگزین skill `testing`
+- `simplify-code` ← نزدیک به `performance`
 
 پس Phase 1 فقط دو skill می‌سازد که واقعاً چیز جدیدی‌اند. ساخت بقیه به Phase 3 موکول می‌شود و فقط در صورت دیدن شکاف واقعی.
 
@@ -43,7 +43,7 @@
 
 ### منفی / ریسک
 
-- \`module.json\` یک لایهٔ غیرمستقیم اضافه می‌کند؛ برای پروژه‌های کوچک ممکن است زیاد باشد. مهار: \`shared/standards.md\` مشترک بماند.
+- `module.json` یک لایهٔ غیرمستقیم اضافه می‌کند؛ برای پروژه‌های کوچک ممکن است زیاد باشد. مهار: `shared/standards.md` مشترک بماند.
 - Command ها برخلاف workflow های فرضی، حالت‌های شرطی پیچیده را سخت‌تر بیان می‌کنند. مهار: منطق شرطی به Orchestrator منتقل شود، نه به command.
 
 ## کارهای عقب‌افتاده
