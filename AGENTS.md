@@ -60,3 +60,8 @@ bun scripts/discovery.ts answer <id> <qid> "<answer>"  # record, then next
 
 A change is done when: the file exists, the engine reads it, a probe shows the
 behaviour, and the report says what was measured and what was not.
+
+## Where we are
+
+Current state, the work queue and the traps already paid for: `docs/next-steps.md`.
+Read it before starting a new phase; it is the handoff between sessions.
