@@ -6,9 +6,9 @@
 ## کجا هستیم
 
 ```
-HEAD          a7dc207  test: make the empty-global probe case actually use its fixture
-کامیت‌ها       11
-پوش‌نشده       ۲ کامیت: fb10479 ، a7dc207
+HEAD          c8b81dd  docs: add a handoff file so the next session starts where this one stopped
+کامیت‌ها       12
+پوش‌نشده       ۳ کامیت: fb10479 ، a7dc207 ، c8b81dd
 درخت کاری     تمیز
 ```
 
