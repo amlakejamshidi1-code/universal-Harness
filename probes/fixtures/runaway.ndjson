@@ -1,0 +1,6 @@
+{"type":"step_start","part":{"id":"p1"}}
+{"type":"text","part":{"text":"بررسی می‌کنم."}}
+{"type":"step_finish","part":{"reason":"tool-calls","tokens":{"input":25800,"output":220}}}
+{"type":"tool_use","part":{"tool":"read","state":{"status":"completed","input":{"filePath":"AGENTS.md"},"output":"ok"}}}
+{"type":"step_finish","part":{"reason":"tool-calls","tokens":{"input":61200,"output":410}}}
+{"type":"step_finish","part":{"reason":"stop","tokens":{"input":26600,"output":190}}}

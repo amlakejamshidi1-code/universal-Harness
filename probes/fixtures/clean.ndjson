@@ -1,0 +1,5 @@
+{"type":"step_finish","part":{"reason":"tool-calls","tokens":{"input":25700,"output":180}}}
+{"type":"step_finish","part":{"reason":"tool-calls","tokens":{"input":25740,"output":181}}}
+{"type":"step_finish","part":{"reason":"tool-calls","tokens":{"input":25780,"output":182}}}
+{"type":"step_finish","part":{"reason":"tool-calls","tokens":{"input":25820,"output":183}}}
+{"type":"step_finish","part":{"reason":"stop","tokens":{"input":25860,"output":184}}}

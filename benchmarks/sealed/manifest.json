@@ -1,0 +1,27 @@
+{
+  "$comment": "The lock. This file is committed; the sealed set it describes is not. sha256 is null until the set is filled and sealed, because a hash invented before the data exists would be a claim nobody measured. Run: bun scripts/sealed.ts seal",
+  "version": 1,
+  "set": "sealed-40.json",
+  "location": "outside the repository (owner-only)",
+  "status": "NOT SEALED",
+  "sha256": null,
+  "count": 0,
+  "histogram": {},
+  "planned": {
+    "software": 5,
+    "learning": 5,
+    "research": 5,
+    "planning": 5,
+    "business": 4,
+    "technical": 4,
+    "writing": 4,
+    "data": 4,
+    "UNKNOWN": 4
+  },
+  "gate": {
+    "minAccuracy": 0.8,
+    "total": 40,
+    "minCorrect": 32
+  },
+  "sealedAt": null
+}

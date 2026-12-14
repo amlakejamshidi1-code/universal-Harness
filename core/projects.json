@@ -1,0 +1,87 @@
+{
+  "generated_by": "R5 migration",
+  "note": "Alias lookup for the DA. Read on demand, never injected into a session.",
+  "projects": [
+    {
+      "alias": [
+        "the CRM",
+        "the estate app",
+        "املاک",
+        "CRM"
+      ],
+      "name": "Real Estate CRM",
+      "path": "~/Opencode Projects/CRM Harness",
+      "stack": "PHP 8.4 · Laravel 13 · Blade · SQLite",
+      "git": true,
+      "agents_md": true
+    },
+    {
+      "alias": [
+        "the harness",
+        "UH",
+        "هارنس"
+      ],
+      "name": "Universal Harness",
+      "path": "~/Opencode Projects/Universal Harness",
+      "stack": "TypeScript · bun",
+      "git": true,
+      "agents_md": true
+    },
+    {
+      "alias": [
+        "rust",
+        "فرریس",
+        "ferris"
+      ],
+      "name": "Learn Rust",
+      "path": "~/Opencode Projects/Learn Rust",
+      "stack": "Rust · Obsidian",
+      "git": true,
+      "agents_md": true
+    },
+    {
+      "alias": [
+        "api radar",
+        "رادار"
+      ],
+      "name": "API Radar",
+      "path": "~/Opencode Projects/API Radar",
+      "stack": "TypeScript · bun",
+      "git": true,
+      "agents_md": true
+    },
+    {
+      "alias": [
+        "router",
+        "dash",
+        "پنل روتر"
+      ],
+      "name": "Deepseek Router Config + UI",
+      "path": "~/Opencode Projects/Deepseek Router Config + UI",
+      "stack": "TypeScript · HTML",
+      "git": false,
+      "agents_md": true
+    },
+    {
+      "alias": [
+        "backup",
+        "بکاپ"
+      ],
+      "name": "Opencode Backup",
+      "path": "~/Opencode Projects/Opencode Backup",
+      "stack": "—",
+      "git": false,
+      "agents_md": true
+    },
+    {
+      "alias": [
+        "freebuff"
+      ],
+      "name": "FreeBuff",
+      "path": "~/Opencode Projects/FreeBuff",
+      "stack": "—",
+      "git": false,
+      "agents_md": true
+    }
+  ]
+}

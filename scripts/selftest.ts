@@ -19,11 +19,16 @@ import {
   blankState, saveState, loadState, listProjects, slugify, isKnown,
   initState, setPath, UNKNOWN,
 } from "./lib/state-core.ts";
+import {
+  makeRunId, parseEngineLine, summarize, violations, stepVerdict, ceilingFor,
+  type Budget, type LedgerEvent,
+} from "./lib/ledger-core.ts";
 
 const here = import.meta.dir;
 const asJson = process.argv.includes("--json");
 const lex = await Bun.file(path.join(here, "../core/lexicon.json")).json();
 const bank: Bank = await Bun.file(path.join(here, "../core/questions.json")).json();
+const budget: Budget = await Bun.file(path.join(here, "../core/budget.json")).json();
 
 type Result = { check: string; ok: boolean; detail: string };
 const results: Result[] = [];
@@ -162,6 +167,80 @@ await check("state: the record directory is the same from any cwd", async () => 
 });
 
 await Bun.$`rm -rf ${scratchPath}`.quiet();
+
+// ── ledger and budget ─────────────────────────────────────────────────────
+// The budget rule is the part that has to hold every time, so it is checked
+// with no engine and no child process: a rule only a model run can verify is a
+// rule nobody verifies.
+
+const ledgerBudget = budget;
+const stepLine = (input: number, reason = "tool-calls") =>
+  JSON.stringify({ type: "step_finish", part: { reason, tokens: { input, output: 100 } } });
+
+await check("ledger: an engine step line becomes one step event", () => {
+  const idx = { steps: 0 };
+  const ev = parseEngineLine(stepLine(26000), "r", "now", idx);
+  return ev.length === 1 && ev[0].kind === "step" && (ev[0] as any).input === 26000 && idx.steps === 1
+    ? true : JSON.stringify(ev);
+});
+
+await check("ledger: a torn or unknown line yields nothing, never a guess", () => {
+  const idx = { steps: 0 };
+  const a = parseEngineLine("{not json", "r", "now", idx);
+  const b = parseEngineLine(JSON.stringify({ type: "mystery", part: {} }), "r", "now", idx);
+  return a.length === 0 && b.length === 0 && idx.steps === 0 ? true : "invented an event";
+});
+
+await check("ledger: a step over the level ceiling is refused at that step", () => {
+  const l1 = ceilingFor(ledgerBudget, "L1");
+  const over = stepVerdict(ledgerBudget, "L1", 1, l1.maxInputTokensPerStep + 1);
+  const under = stepVerdict(ledgerBudget, "L1", 1, l1.maxInputTokensPerStep);
+  // Exactly at the ceiling is allowed; one token over is not.
+  return over.ok === false && under.ok === true ? true : JSON.stringify({ over, under });
+});
+
+await check("ledger: too many steps is refused even when each is cheap", () => {
+  const l1 = ceilingFor(ledgerBudget, "L1");
+  const v = stepVerdict(ledgerBudget, "L1", l1.maxSteps + 1, 1000);
+  return v.ok === false && v.rule === "steps" ? true : JSON.stringify(v);
+});
+
+await check("ledger: an unknown level is an error, never a silent default", () => {
+  try {
+    ceilingFor(ledgerBudget, "L9");
+    return "returned a ceiling for a level that does not exist";
+  } catch {
+    return true;
+  }
+});
+
+await check("ledger: summary and violations agree on a runaway run", () => {
+  const events: LedgerEvent[] = [
+    { v: 1, run: "r", at: "t", kind: "start", level: "L1", label: "x", engine: "x", prompt: "x" },
+    { v: 1, run: "r", at: "t", kind: "step", index: 1, reason: "tool-calls", input: 26000, output: 100 },
+    { v: 1, run: "r", at: "t", kind: "step", index: 2, reason: "stop", input: 90000, output: 100 },
+    { v: 1, run: "r", at: "t", kind: "exit", code: 1 },
+  ];
+  const s = summarize(events);
+  const v = violations(s, ledgerBudget, "L1");
+  return s.steps === 2 && s.input === 116000 && s.maxStepInput === 90000 && v.length === 1 && v[0].rule === "step-input"
+    ? true : JSON.stringify({ s, v });
+});
+
+await check("ledger: a run inside its ceiling reports no violation", () => {
+  const events: LedgerEvent[] = [
+    { v: 1, run: "r", at: "t", kind: "start", level: "L1", label: "x", engine: "x", prompt: "x" },
+    { v: 1, run: "r", at: "t", kind: "step", index: 1, reason: "stop", input: 25900, output: 100 },
+  ];
+  return violations(summarize(events), ledgerBudget, "L1").length === 0 ? true : "flagged a clean run";
+});
+
+await check("ledger: a run id is sortable, typed and path-safe", () => {
+  const a = makeRunId("L2", new Date("2026-12-14T05:00:00Z"), "same");
+  const b = makeRunId("L2", new Date("2026-12-14T05:00:00Z"), "same");
+  const safe = /^[A-Za-z0-9._-]+$/.test(a) && a.startsWith("L2-");
+  return safe && a === b ? true : "got " + a + " / " + b;
+});
 
 // ── report ────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok);

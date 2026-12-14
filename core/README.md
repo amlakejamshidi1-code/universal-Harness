@@ -19,7 +19,10 @@ answer twice, and that part is small and separate.
 | `../scripts/classify.ts` | deterministic category + level, with the deciding words |
 | `../scripts/discovery.ts` | one question at a time, and a reason to stop |
 | `../scripts/project.ts` | the project record: init, resume, decisions, evidence |
-| `../scripts/selftest.ts` | 18 offline checks over the whole deterministic core |
+| `../scripts/probe.ts` | runs one prompt on the pinned engine, writes the ledger, stops at the ceiling |
+| `../scripts/ledger.ts` | reads a recorded run: cost per step, and whether it broke its level |
+| `../scripts/lib/ledger-core.ts` | the run record and the budget rule, testable with no engine |
+| `../scripts/selftest.ts` | 26 offline checks over the whole deterministic core |
 
 ## Why classification is code and not a prompt
 
@@ -28,6 +31,18 @@ core still owns this is different: a deterministic classifier returns the same
 answer twice, names the words that decided it, and can be scored against a
 dataset. That makes a wrong category a bug with a location, not a mood. The
 agent may override it — the skill requires it to say so and record why.
+
+## Why the budget is code and not a table
+
+`budget.json` carried a measured floor and three ceilings with no reader, so a
+run could cost ten times its level and nothing said a word. The ceilings are now
+read by `ledger-core.ts` and applied at the step that breaks them, which is the
+only moment the information is still useful. A ceiling nobody enforces is a
+wish written in JSON.
+
+The rule lives in `scripts/lib/ledger-core.ts` rather than in the runner, so it
+is checked offline by `selftest.ts` and replayed from recorded fixtures. A rule
+that can only be verified by spending a model run is a rule that stays unverified.
 
 ## Learning a new domain
 
