@@ -28,7 +28,7 @@ const HERE = import.meta.dir;
 
 type Case = {
   id: string;
-  global: string | null; // file name in this folder, or null for "no global policy"
+  global: string; // file name in this folder: the global policy for this case
   project: string; // file name in this folder
   /** Resolved effects this case must produce. */
   expect: Array<{ action: string; resource: string; want: string | undefined }>;
@@ -63,10 +63,11 @@ const CASES: Case[] = [
     expect: [{ action: "skill", resource: "some-random-skill", want: "allow" }],
   },
   {
-    id: "D: no global policy at all + project `edit: allow`",
-    global: null,
+    id: "D: an empty global file + project `edit: allow`",
+    global: "global-empty.json",
     project: "project-a-edit-allow.json",
-    // Baseline: the engine's own defaults are still in the resolved list.
+    // Baseline: a global config that parses and declares no rules. The engine's
+    // own defaults are still in the resolved list.
     expect: [{ action: "edit", resource: "README.md", want: "allow" }],
   },
 ];
@@ -94,9 +95,7 @@ function setupCase(c: Case): { cwd: string; env: Record<string, string> } {
   mkdirSync(join(dir, "global", "opencode"), { recursive: true });
   mkdirSync(join(dir, "project"), { recursive: true });
 
-  if (c.global) {
-    cpSync(join(HERE, c.global), join(dir, "global", "opencode", "opencode.json"));
-  }
+  cpSync(join(HERE, c.global), join(dir, "global", "opencode", "opencode.json"));
   cpSync(join(HERE, c.project), join(dir, "project", "opencode.json"));
 
   return {

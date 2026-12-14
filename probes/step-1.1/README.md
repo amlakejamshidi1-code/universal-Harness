@@ -33,7 +33,7 @@ never read or written.
 | A | `*:allow`, `edit:*:deny`, `skill:*:deny` | `edit:*:allow` | **11 rules** | every global rule still present |
 | B | same | nothing | **10 rules** | globals intact |
 | C | same | `skill:*:allow` | **11 rules** | `skill:any-random-skill → allow` |
-| D | none | `edit:*:allow` | **8 rules** | engine defaults only |
+| D | `global-empty.json` (parses, declares nothing) | `edit:*:allow` | **8 rules** | engine defaults only |
 
 Case A is the one that settles it. The old claim predicted 4 rules and two
 vanished denies. The measurement returns all 11, with both inherited denies
