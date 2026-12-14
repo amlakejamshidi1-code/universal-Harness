@@ -1,0 +1,9 @@
+{
+  "$comment": "The ONE place the engine version is decided. Code reads this file; documents point at it. Before this file existed, the version was written in five places and they disagreed: the CLI on PATH reported v2.5.1, the install folder said 0.0.0-dev-1441, and core/budget.json plus four documents said 0.0.0-dev-1428 — which is not installed. A budget floor measured on an engine that does not exist is a number about nothing.",
+  "version": "0.0.0-dev-1441",
+  "binary": ".local/share/rune-opencode/cli/0.0.0-dev-1441-x64/opencode-cli",
+  "cli": "opencode v2.5.1",
+  "cliNote": "The CLI on PATH is a different product (v2.5.1). It is never used for a probe: a run on it would measure something else and report it as this engine.",
+  "verifiedAt": "2026-12-15",
+  "verifiedBy": "bun scripts/sandbox.ts -- --standalone --version"
+}

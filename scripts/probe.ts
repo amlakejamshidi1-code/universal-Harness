@@ -26,7 +26,7 @@
  */
 
 import path from "node:path";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, existsSync } from "node:fs";
 import {
   makeRunId, parseEngineLine, stepVerdict, summarize, violations,
   appendEvents, readRun, ceilingFor, type LedgerEvent, type Budget, type Level,
@@ -60,15 +60,17 @@ function redact(text: string): string {
 }
 
 /**
- * The engine is pinned, never taken from PATH. Measured on this machine:
- * `opencode` on PATH is v2.5.1, while every capability the Harness relies on was
- * probed against 0.0.0-dev-1441. A run that silently used the other binary
- * would be measuring a different product and reporting it as this one.
+ * The engine is pinned, never taken from PATH, and the pin lives in
+ * core/engine.json — one file every script reads. It used to be a literal here
+ * and in sandbox.ts while core/budget.json and four documents named a version
+ * that was not installed; that is how a floor gets measured on a product nobody
+ * is running.
  */
-const ENGINE = opt("engine") ?? path.join(
-  HOME_DIR,
-  ".local/share/rune-opencode/cli/0.0.0-dev-1441-x64/opencode-cli",
-);
+const ENGINE_MANIFEST = (await Bun.file(path.join(REPO, "core/engine.json")).json()) as {
+  version: string;
+  binary: string;
+};
+const ENGINE = opt("engine") ?? path.join(HOME_DIR, ENGINE_MANIFEST.binary);
 
 const prompt = opt("prompt") ?? "/project I want to learn Rust";
 const level = (opt("level") ?? "L2").toUpperCase() as Level;
@@ -76,7 +78,13 @@ const fixture = opt("fixture");
 const timeoutSec = Number(opt("timeout") ?? 600);
 const keep = flag("keep");
 const asJson = flag("json");
-const sandboxed = flag("sandboxed");
+/**
+ * Sandboxed is the default. It was opt-in, and an opt-in wall is a wall nobody
+ * stands behind: the containment gap measured in phase 2 (§7.2) was reproduced
+ * every time someone ran a probe the ordinary way. `--no-sandbox` is the escape
+ * hatch, and it says so in the result.
+ */
+const sandboxed = !flag("no-sandbox");
 const profile = (opt("profile") ?? "P2").toUpperCase();
 
 const budget = (await Bun.file(path.join(REPO, "core/budget.json")).json()) as Budget;
@@ -111,11 +119,18 @@ const stop = async (code: number, detail: string): Promise<never> => {
     console.log("steps " + s.steps + " · in " + s.input + " · out " + s.output + " · tools " + s.toolCalls + " · exit " + code);
     console.log("ceiling " + ceiling.maxInputTokensPerStep + "/step · " + ceiling.maxSteps + " steps · largest " + s.maxStepInput);
     const v = violations(s, budget, level);
+    // A failed run and an unmeasured run are different verdicts. The engine
+    // saying "Agent not found" is a failure with a cause, not a missing
+    // measurement, and reporting it as NOT RUN hid a broken probe for a whole
+    // phase.
     console.log(
-      s.steps === 0 ? "NOT RUN  no step was measured, so the ceiling is unproven"
+      s.errors.length > 0 ? "FAIL  engine error: " + s.errors.join(" · ")
+        : s.steps === 0 ? "NOT RUN  no step was measured, so the ceiling is unproven"
         : v.length === 0 ? "PASS  inside the level ceiling"
         : "FAIL  " + v.map((x) => x.detail).join(" · "),
     );
+    if (sandboxed) console.log("SANDBOX " + profile + " · workspace " + path.relative(REPO, ws));
+    if (!sandboxed) console.log("SANDBOX OFF — containment not proven for this run");
     if (detail) console.log("NOTE  " + detail);
     console.log("=".repeat(64));
   }
@@ -148,9 +163,32 @@ if (fixture) {
 
 // ── real path ──────────────────────────────────────────────────────────────
 const engineArgs = ["run", "--agent", "harness", "--format", "json", prompt];
-const childArgv = sandboxed
-  ? ["bun", path.join(here, "sandbox.ts"), "--workspace", ws, "--profile", profile, "--", "--standalone", ...engineArgs]
-  : [ENGINE, ...engineArgs];
+
+/**
+ * A sandboxed run lives in an empty workspace, so the agent it was told to use
+ * did not exist: the engine answered `Agent not found: "harness"` and the probe
+ * called that NOT RUN. The fix is to hand the run its own definitions and
+ * scripts READ-ONLY, mounted inside the disposable workspace. Reads come from
+ * the repository; every write lands in the workspace, which is deleted after.
+ * The policy files are read-only on purpose: a run may obey its rules, never
+ * rewrite them.
+ */
+const READ_ONLY_INSIDE = [".opencode", "opencode.jsonc", "AGENTS.md", "scripts", "core"];
+const sandboxArgs = [
+  "bun", path.join(here, "sandbox.ts"),
+  "--workspace", ws,
+  "--profile", profile,
+];
+if (sandboxed) {
+  for (const rel of READ_ONLY_INSIDE) {
+    const src = path.join(REPO, rel);
+    if (!existsSync(src)) continue;
+    sandboxArgs.push("--bind-ro", src + ":" + path.join(ws, rel));
+  }
+}
+sandboxArgs.push("--", "--standalone", ...engineArgs);
+
+const childArgv = sandboxed ? sandboxArgs : [ENGINE, ...engineArgs];
 
 if (!sandboxed && !(await Bun.file(ENGINE).exists())) {
   await appendEvents(REPO, [{ v: 1, run, at: now(), kind: "exit", code: 2 }]);

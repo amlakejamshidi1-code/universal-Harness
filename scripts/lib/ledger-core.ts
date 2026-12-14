@@ -35,6 +35,7 @@ export type LedgerEvent =
   | { v: 1; run: string; at: string; kind: "tool"; tool: string; status: string; input: string }
   | { v: 1; run: string; at: string; kind: "text"; text: string }
   | { v: 1; run: string; at: string; kind: "budget"; verdict: "exceeded" | "ok"; rule: string; detail: string }
+  | { v: 1; run: string; at: string; kind: "error"; message: string }
   | { v: 1; run: string; at: string; kind: "exit"; code: number };
 
 export type Violation = { rule: "step-input" | "steps"; detail: string; measured: number; ceiling: number };
@@ -50,6 +51,8 @@ export type Summary = {
   maxStepInput: number;
   exitCode: number | null;
   exceeded: string[];
+  /** Engine-reported failures, by message. A run that errored did not pass. */
+  errors: string[];
 };
 
 /** A run id is meant to be typed and sorted, so it leads with the level. */
@@ -90,6 +93,15 @@ export function parseEngineLine(line: string, run: string, at: string, index: { 
   if (ev?.type === "text") {
     return [{ v: 1, run, at, kind: "text", text: String(ev.part?.text ?? "").slice(0, 4000) }];
   }
+  /**
+   * The engine reports a failed run as an `error` line with a non-zero exit, and
+   * an earlier probe turned that into "NOT RUN — no step was measured". That is
+   * a false label: a run that never started is not a run that was not measured.
+   * The message is kept so the failure can be read, and `summarize` counts it.
+   */
+  if (ev?.type === "error") {
+    return [{ v: 1, run, at, kind: "error", message: String(ev.error?.message ?? "unknown engine error").slice(0, 500) }];
+  }
   return [];
 }
 
@@ -98,7 +110,7 @@ export function summarize(events: LedgerEvent[]): Summary {
   const s: Summary = {
     run: events[0]?.run ?? "",
     level: start?.level ?? null,
-    steps: 0, input: 0, output: 0, toolCalls: 0, maxStepInput: 0, exitCode: null, exceeded: [],
+    steps: 0, input: 0, output: 0, toolCalls: 0, maxStepInput: 0, exitCode: null, exceeded: [], errors: [],
   };
   for (const e of events) {
     if (e.kind === "step") {
@@ -108,6 +120,7 @@ export function summarize(events: LedgerEvent[]): Summary {
       if (e.input > s.maxStepInput) s.maxStepInput = e.input;
     }
     if (e.kind === "tool") s.toolCalls += 1;
+    if (e.kind === "error") s.errors.push(e.message);
     if (e.kind === "exit") s.exitCode = e.code;
     if (e.kind === "budget" && e.verdict === "exceeded") s.exceeded.push(e.rule);
   }
@@ -159,8 +172,7 @@ export function stepVerdict(
   return { ok: true, rule: "", detail: "" };
 }
 
-/** Ledger root, anchored to the repository rather than the shell's cwd. */
-export function ledgerRoot(repoRoot: string): string {
+/** Ledger root, anchored to the repository rather than the shell's cwd. */export function ledgerRoot(repoRoot: string): string {
   return path.join(repoRoot, ".harness", "ledger");
 }
 

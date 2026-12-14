@@ -13,6 +13,8 @@
  */
 
 import path from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { classify } from "./lib/classify-core.ts";
 import { decide, applyAnswer, recordRemainingAssumptions, rank, type Bank } from "./lib/discovery-core.ts";
 import {
@@ -347,6 +349,55 @@ await check("permissions: the config we ship holds every promise", () => {
   const d = deadRules(own);
   if (d.length) return "dead rule: " + JSON.stringify(d[0]);
   return v.length === 0 ? true : JSON.stringify(v.map((x) => x.id + " want=" + x.want + " got=" + x.got));
+});
+
+// ── engine pin ────────────────────────────────────────────────────────────
+// The version was written in five places and they disagreed: the CLI on PATH
+// said v2.5.1, the install folder 0.0.0-dev-1441, and core/budget.json plus four
+// documents 0.0.0-dev-1428 — not installed. A floor measured on an engine that
+// does not exist is a number about nothing. One manifest now holds the pin, and
+// this check makes every other copy prove it still matches.
+
+const engineManifest = (await Bun.file(path.join(here, "../core/engine.json")).json()) as {
+  version: string;
+  binary: string;
+};
+
+await check("engine: the manifest names an engine that is actually installed", () => {
+  const bin = path.join(process.env.HOME ?? "", engineManifest.binary);
+  if (!existsSync(bin)) return "not installed: " + engineManifest.binary;
+  const r = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 30_000 });
+  const out = (r.stdout ?? "") + (r.stderr ?? "");
+  if (!out.includes(engineManifest.version)) {
+    return `manifest says ${engineManifest.version}, binary reports ${out.trim().slice(0, 60)}`;
+  }
+  return true;
+});
+
+await check("engine: budget.json was measured on the pinned engine", () => {
+  const b = JSON.parse(readFileSync(path.join(here, "../core/budget.json"), "utf8")) as {
+    measured?: { engine?: string; floorInputTokensPerStep?: number };
+  };
+  if (!b.measured?.engine) return "budget.json records no measured engine";
+  if (b.measured.engine !== engineManifest.version) {
+    return `budget measured on ${b.measured.engine}, pin is ${engineManifest.version}`;
+  }
+  const floor = b.measured.floorInputTokensPerStep ?? 0;
+  const ceiling = 40_000; // the L1 ceiling the floor must fit under
+  return floor > 0 && floor < ceiling
+    ? true
+    : `floor ${floor} does not fit under the L1 ceiling ${ceiling}`;
+});
+
+await check("engine: no script hardcodes a version instead of reading the manifest", () => {
+  // The literal is what drifted last time. A script that needs the engine reads
+  // core/engine.json; a script that types a version is the bug returning.
+  const offenders: string[] = [];
+  for (const f of ["sandbox.ts", "probe.ts"]) {
+    const text = readFileSync(path.join(here, f), "utf8");
+    if (/0\.0\.0-dev-\d+/.test(text)) offenders.push(f);
+  }
+  return offenders.length === 0 ? true : "hardcoded version in " + offenders.join(", ");
 });
 
 // ── report ────────────────────────────────────────────────────────────────

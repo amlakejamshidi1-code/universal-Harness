@@ -1,6 +1,6 @@
 {
-  "$comment": "Token ceilings per work level. Measured on this engine: the floor is ~25.5k input tokens per step with the Harness policy applied (the full global skill catalogue adds ~21k). A plan whose first step already exceeds its level's ceiling is misfiled, not fast.",
-  "version": 1,
+  "$comment": "Token ceilings per work level, measured on the pinned engine with the Harness policy applied. The floor was re-measured on 0.0.0-dev-1441 — the version that is actually installed — after the earlier 25,564 was found to be about 0.0.0-dev-1428, which exists in no folder on this machine. The comment used to say '~25.5k'; the number below is what the probe reported, not an estimate.",
+  "version": 2,
   "budget": {
     "L1": {
       "maxInputTokensPerStep": 40000,
@@ -16,8 +16,13 @@
     }
   },
   "measured": {
-    "floorInputTokensPerStep": 25564,
-    "measuredAt": "2026-12-13",
-    "engine": "0.0.0-dev-1428"
+    "floorInputTokensPerStep": 29236,
+    "measuredAt": "2026-12-15",
+    "engine": "0.0.0-dev-1441",
+    "how": "bun scripts/probe.ts --prompt 'Reply with exactly: OK' --level L1 — one step, harness agent, harness policy",
+    "sandboxed": 28022,
+    "sandboxedNote": "Inside the bwrap namespace the same run costs 2,060 tokens less; the cause is an open question recorded in probes/step-1.2/README.md, and the larger number is the one used so the ceiling is never set below what the host actually spends.",
+    "unstable": "input vs cache.read split varies between runs (2,088 input + 27,136 cache on one run, 30,109 all-input on another). Only input + cache.read is comparable."
   }
 }
+
