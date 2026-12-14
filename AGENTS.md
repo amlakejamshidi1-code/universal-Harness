@@ -19,6 +19,7 @@ project. It is not limited to software.
 - **Do not overwrite existing work.** Do not delete without approval.
 - **Do not touch the global config** at `~/.config/opencode/`. Development is project-scoped only.
 - **Never write secrets** into any file. Never echo a key.
+- **A fresh clone runs `bun scripts/install-gate.ts` once.** It points git at `.githooks`, so every commit and every push runs `selftest` first. Without it there is no gate at all.
 - One phase at a time; stop at the approval checkpoint and report.
 
 ## Architecture in one breath

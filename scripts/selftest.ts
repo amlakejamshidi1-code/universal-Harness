@@ -13,7 +13,7 @@
  */
 
 import path from "node:path";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { classify } from "./lib/classify-core.ts";
 import { decide, applyAnswer, recordRemainingAssumptions, rank, type Bank } from "./lib/discovery-core.ts";
@@ -398,6 +398,59 @@ await check("engine: no script hardcodes a version instead of reading the manife
     if (/0\.0\.0-dev-\d+/.test(text)) offenders.push(f);
   }
   return offenders.length === 0 ? true : "hardcoded version in " + offenders.join(", ");
+});
+
+// ── the gate ──────────────────────────────────────────────────────────────
+// A guard nobody runs is not a guard. The project shipped selftest for a whole
+// phase with no hook and no CI, so this checks the hook is installed AND wired:
+// the config points at .githooks, the hooks are executable, and they are the
+// ones that run selftest. A fresh clone fails this until install-gate runs,
+// which is the honest state — it says "not gated", it does not say "fine".
+
+const hooksDir = path.join(here, "../.githooks");
+
+await check("gate: git is pointed at the project hooks", () => {
+  const r = spawnSync("git", ["config", "--get", "core.hooksPath"], { cwd: path.join(here, ".."), encoding: "utf8" });
+  const got = (r.stdout ?? "").trim();
+  return got === ".githooks" ? true : `core.hooksPath is "${got || "(unset)"}", want ".githooks" — run: bun scripts/install-gate.ts`;
+});
+
+for (const hook of ["pre-commit", "pre-push"]) {
+  await check(`gate: ${hook} is executable and runs selftest`, () => {
+    const f = path.join(hooksDir, hook);
+    if (!existsSync(f)) return `${hook} missing — run: bun scripts/install-gate.ts`;
+    if (!(statSync(f).mode & 0o111)) return `${hook} is not executable`;
+    const text = readFileSync(f, "utf8");
+    return text.includes("scripts/selftest.ts") ? true : `${hook} does not call selftest`;
+  });
+}
+
+await check("gate: a hook refuses instead of passing when bun is missing", () => {
+  // The failure mode that matters: a hook that cannot find its runtime must not
+  // exit 0. A missing runtime that reads as "nothing to check" is worse than no
+  // hook, because it reports green.
+  for (const hook of ["pre-commit", "pre-push"]) {
+    const f = path.join(hooksDir, hook);
+    if (!existsSync(f)) return `${hook} missing`;
+    const text = readFileSync(f, "utf8");
+    if (!text.includes("$HOME/.bun/bin/bun")) return `${hook} does not look for bun outside PATH`;
+    if (!/no bun runtime found[\s\S]{0,400}exit 2/.test(text)) return `${hook} would not refuse clearly`;
+  }
+  return true;
+});
+
+await check("gate: pre-push covers what --no-verify walks past", () => {
+  // `git commit --no-verify` always works — that is git's design, not a bug to
+  // fix. The answer is a second gate at the other end, so a bypassed commit can
+  // exist locally and still never leave. Verified by hand that --no-verify
+  // bypasses pre-commit; this is what catches it on the way out.
+  const f = path.join(hooksDir, "pre-push");
+  if (!existsSync(f)) return "pre-push missing — run: bun scripts/install-gate.ts";
+  const text = readFileSync(f, "utf8");
+  const callsSelftest = text.includes("scripts/selftest.ts");
+  // The blocking branch: the `if ! ... selftest` failure path must exit non-zero.
+  const blocks = /if\s*!\s*"\$BUN"\s+scripts\/selftest\.ts[\s\S]*?exit 1/.test(text);
+  return callsSelftest && blocks ? true : "pre-push would not block on failure";
 });
 
 // ── report ────────────────────────────────────────────────────────────────

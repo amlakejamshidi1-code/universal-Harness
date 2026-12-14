@@ -1,0 +1,43 @@
+#!/bin/sh
+# pre-push — the second gate, for what pre-commit cannot catch.
+#
+# pre-commit stops a broken selftest from becoming a commit. `git commit
+# --no-verify` walks past it, and no hook can stop that: git is designed so the
+# committer can always bypass a local hook. What the committer cannot bypass is
+# the other end of the same trip. This runs on push, so a bypassed commit can
+# still never leave the machine.
+#
+# It costs one selftest run (0.2s). It is not a security boundary — nothing local
+# is — it is a second place the same promise is kept, which is what makes the
+# first one matter.
+
+set -u
+
+ROOT=$(git rev-parse --show-toplevel) || exit 2
+cd "$ROOT" || exit 2
+
+BUN=""
+for candidate in "$(command -v bun 2>/dev/null || true)" \
+                 "$HOME/.bun/bin/bun" \
+                 "/usr/local/bin/bun"; do
+  if [ -n "$candidate" ] && [ -x "$candidate" ]; then BUN="$candidate"; break; fi
+done
+
+if [ -z "$BUN" ]; then
+  echo "pre-push: REFUSED — no bun runtime found, so the check cannot run." >&2
+  echo "pre-push: a gate that cannot run is not a pass; push is blocked." >&2
+  exit 2
+fi
+
+echo "pre-push: running selftest…" >&2
+if ! "$BUN" scripts/selftest.ts >/tmp/harness-prepush.log 2>&1; then
+  echo "" >&2
+  echo "pre-push: FAILED — selftest does not pass, so this push is blocked." >&2
+  grep -E "^(FAIL|PASS  [0-9]+/)" /tmp/harness-prepush.log >&2 || tail -20 /tmp/harness-prepush.log >&2
+  echo "" >&2
+  echo "pre-push: full output in /tmp/harness-prepush.log" >&2
+  exit 1
+fi
+
+echo "pre-push: $(grep -E '^PASS  [0-9]+/[0-9]+$' /tmp/harness-prepush.log | tail -1)" >&2
+exit 0

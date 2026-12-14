@@ -1,7 +1,7 @@
 # قدم‌های بعدی — وضعیت تحویل بین سشن‌ها
 
 > این فایل **حافظهٔ کاری** پروژه است، نه گزارش. سشن تازه از همین‌جا شروع می‌کند.
-> آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۱۵ — گام ۱.۲ بسته‌شد؛ درخت تمیز.
+> آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۱۵ — دروازهٔ `selftest` نصب و اثبات شد؛ درخت تمیز.
 > یادگیری کامل گام ۱ در حافظهٔ LifeOS هم ثبت شد:
 > `~/.claude/LIFEOS/MEMORY/LEARNING/SYSTEM/2026-12/2026-12-14-opencode-permissions-append-not-replace.md`
 
@@ -11,16 +11,31 @@
 آخرین کامیت   git log -1 --oneline   (هش را در این فایل ننویس: با هر کامیت کهنه می‌شود)
 درخت کاری     تمیز
 پوش‌نشده       هست — `git log origin/main..HEAD --oneline` تعدادش را می‌گوید
+دروازه         نصب است (core.hooksPath = .githooks) — کلون تازه: bun scripts/install-gate.ts
 ```
 
 سنجه‌های سبز، همین حالا قابل بازتولید:
 
 ```bash
-bun scripts/selftest.ts         # PASS 38/38
+bun scripts/install-gate.ts --check # installed: true، هر دو قلاب اجراپذیر
+bun scripts/selftest.ts         # PASS 43/43
 bun scripts/permissions-audit.ts # OK 21 resolved rules, all 11 effect probes hold
 bun probes/step-1.1/run.ts       # ALL PASS (چهار حالت)
 bun probes/step-1.2/run.ts       # ALL PASS 6/6  (دیوار sandbox)
 ```
+
+## گام ۲ — دروازهٔ `selftest` نصب شد
+
+`selftest` یک فاز کامل بدون قلاب و بدون CI بود: «اگر یادت باشد اجرا کن» گارد نیست. الان `pre-commit` و `pre-push` هر دو `selftest` را اجرا می‌کنند.
+
+```
+با selftest شکسته   pre-commit → رد، کامیت ساخته نشد (شاهد: HEAD همان کامیت قبل ماند)
+با selftest شکسته   pre-push   → exit 1
+با selftest سالم    هر دو     → exit 0
+```
+
+`--no-verify` از `pre-commit` رد می‌شود — این طراحی git است، نه باگ. جوابش `pre-push` است: کامیت دور‌زده می‌تواند محلی بماند ولی هرگز بیرون نمی‌رود. پنج چک در `selftest` نصب دروازه را می‌سنجد (`gate: …`)؛ با برداشتن `core.hooksPath` قرمز شد، با نصب دوباره سبز.
+
 
 ## گام ۱.۲ — sandbox وارد مسیر اجرا شد
 
@@ -41,11 +56,10 @@ _           ایجنت واقعی تلاش کرد بیرون بنویسد → ل
 
 | # | کار | اندازه | چرا این‌جاست |
 |---|---|---|---|
-| ۱ | `selftest` به یک دروازه وصل شود | کوچک | گارد ساخته شد ولی هیچ‌وقت خودش اجرا نمی‌شود |
-| ۲ | `scripts/blueprint.ts` (گام ۳.۰ فاز ۳) | متوسط | `/blueprint` قانونی است، پشتش خالی |
-| ۳ | `state.schema.json` → اعتبارسنج واقعی (۳.۲) | کوچک | سند نامعتبر الان رد نمی‌شود |
-| ۴ | مجموعهٔ قفل‌شده (گام ۶) | متوسط | `sealed.ts status` → `NOT RUN` |
-| ۵ | پاک‌سازی نام پروژه‌های شخصی (گام ۸) | متوسط | برگشت‌ناپذیر |
+| ۱ | `scripts/blueprint.ts` (گام ۳.۰ فاز ۳) | متوسط | `/blueprint` قانونی است، پشتش خالی |
+| ۲ | `state.schema.json` → اعتبارسنج واقعی (۳.۲) | کوچک | سند نامعتبر الان رد نمی‌شود |
+| ۳ | مجموعهٔ قفل‌شده (گام ۶) | متوسط | `sealed.ts status` → `NOT RUN` |
+| ۴ | پاک‌سازی نام پروژه‌های شخصی (گام ۸) | متوسط | برگشت‌ناپذیر |
 
 ## تله‌ها — این‌ها را دوباره کشف نکن
 
@@ -61,7 +75,7 @@ _           ایجنت واقعی تلاش کرد بیرون بنویسد → ل
 
 - **سؤال باز: ۲٬۰۶۰ توکن.** با معیار درست، هاست ۳۰٬۱۰۹ و namespace ۲۸٬۰۴۹ می‌دهد. mount کامل `~/.claude`، `--standalone`، و workspace بیرون مخزن هیچ‌کدام نبستند. سقف روی عدد بزرگ‌تر تنظیم شد؛ خود تفاوت بسته نشده. جزئیات: `probes/step-1.2/README.md`.
 
-- **`selftest` هنوز دروازه ندارد.** نه git hook هست، نه `.github`. `core.hooksPath` تنظیم نشده.
+- **`selftest` الان دروازه دارد.** `core.hooksPath = .githooks`؛ `pre-commit` و `pre-push` هر دو `selftest` را اجرا می‌کنند. کلون تازه تا `bun scripts/install-gate.ts` را اجرا نکند، چک `gate: git is pointed at the project hooks` قرمز است — که حالت درست است، نه «مشکلی نیست». `--no-verify` از `pre-commit` می‌گذرد ولی `pre-push` جلویش را می‌گیرد.
 
 - **`templates/state.schema.json` یک JSON Schema نیست.** کلیدهایش `$comment, version, fields, isolation` است — نه `properties`، نه `required`.
 
@@ -73,7 +87,7 @@ _           ایجنت واقعی تلاش کرد بیرون بنویسد → ل
 
 ## سؤال باز
 
-پوش‌نشده‌ها الان شش کامیت‌اند (`git log origin/main..HEAD --oneline`). مخزن عمومی است و نام پروژه‌های شخصی از قبل در تاریخ `origin/main` هست. تصمیم با کاربر است.
+مخزن عمومی است و نام پروژه‌های شخصی از قبل در تاریخ `origin/main` هست (بند ۴ صف). تصمیم دربارهٔ تاریخ با کاربر است.
 
 
 ## قواعدی که در این پروژه لغو نمی‌شوند

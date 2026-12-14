@@ -1,0 +1,48 @@
+#!/bin/sh
+# pre-commit — the gate that makes selftest run without anyone remembering it.
+#
+# The project shipped a guard for a whole phase and nobody ran it: no hook, no
+# CI, and "run it if you remember" is not a guard. This is the smallest gate that
+# closes that: selftest must pass before a commit exists.
+#
+# Why `sh` and not `bun` in the shebang: git runs hooks with whatever PATH the
+# caller had, and on a machine where bun is not on it the hook would fail with
+# "bun: not found" — which reads as a broken repo, not a broken toolchain. The
+# runtime is found here, in this order, and a missing runtime is a clear refusal
+# rather than a silent pass. A gate that cannot run is never a green gate.
+#
+# Skip with: git commit --no-verify   (deliberate, and it leaves no trace —
+# which is why the reason belongs in the commit message, not in this file)
+
+set -u
+
+ROOT=$(git rev-parse --show-toplevel) || exit 2
+cd "$ROOT" || exit 2
+
+BUN=""
+for candidate in "$(command -v bun 2>/dev/null || true)" \
+                 "$HOME/.bun/bin/bun" \
+                 "/usr/local/bin/bun"; do
+  if [ -n "$candidate" ] && [ -x "$candidate" ]; then BUN="$candidate"; break; fi
+done
+
+if [ -z "$BUN" ]; then
+  echo "pre-commit: REFUSED — no bun runtime found (looked on PATH, ~/.bun/bin, /usr/local/bin)" >&2
+  echo "pre-commit: the gate cannot run, so this commit is not allowed to pass it silently." >&2
+  exit 2
+fi
+
+echo "pre-commit: running selftest…" >&2
+if ! "$BUN" scripts/selftest.ts >/tmp/harness-precommit.log 2>&1; then
+  echo "" >&2
+  echo "pre-commit: FAILED — selftest did not pass. Nothing was committed." >&2
+  echo "" >&2
+  grep -E "^(FAIL|PASS  [0-9]+/)" /tmp/harness-precommit.log >&2 || tail -20 /tmp/harness-precommit.log >&2
+  echo "" >&2
+  echo "pre-commit: full output in /tmp/harness-precommit.log" >&2
+  exit 1
+fi
+
+SUMMARY=$(grep -E "^PASS  [0-9]+/[0-9]+$" /tmp/harness-precommit.log | tail -1)
+echo "pre-commit: ${SUMMARY:-PASS}" >&2
+exit 0
