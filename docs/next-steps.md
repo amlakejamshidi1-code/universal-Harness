@@ -6,10 +6,9 @@
 ## کجا هستیم
 
 ```
-HEAD          c8b81dd  docs: add a handoff file so the next session starts where this one stopped
-کامیت‌ها       12
-پوش‌نشده       ۳ کامیت: fb10479 ، a7dc207 ، c8b81dd
+آخرین کامیت   git log -1 --oneline   (هش را در این فایل ننویس: با هر کامیت کهنه می‌شود)
 درخت کاری     تمیز
+پوش‌نشده       هست — `git log origin/main..HEAD --oneline` تعدادش را می‌گوید
 ```
 
 سنجه‌های سبز، همین حالا قابل بازتولید:
