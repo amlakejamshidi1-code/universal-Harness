@@ -15,6 +15,7 @@ answer twice, and that part is small and separate.
 | `../AGENTS.md` | language policy, working rules, token discipline |
 | `../opencode.jsonc` | security policy, agent modes, read-only reviewer |
 | `../scripts/permissions-audit.ts` | guard: the resolved policy still holds |
+| `../scripts/lib/permissions-core.ts` | the policy's resolution rules, checked offline by `selftest.ts` |
 | `../scripts/routing.ts` | resolves `{env:}` placeholders, never guesses a model |
 | `../scripts/classify.ts` | deterministic category + level, with the deciding words |
 | `../scripts/discovery.ts` | one question at a time, and a reason to stop |
@@ -22,7 +23,7 @@ answer twice, and that part is small and separate.
 | `../scripts/probe.ts` | runs one prompt on the pinned engine, writes the ledger, stops at the ceiling |
 | `../scripts/ledger.ts` | reads a recorded run: cost per step, and whether it broke its level |
 | `../scripts/lib/ledger-core.ts` | the run record and the budget rule, testable with no engine |
-| `../scripts/selftest.ts` | 26 offline checks over the whole deterministic core |
+| `../scripts/selftest.ts` | 35 offline checks over the whole deterministic core |
 
 ## Why classification is code and not a prompt
 

@@ -23,6 +23,7 @@ import {
   makeRunId, parseEngineLine, summarize, violations, stepVerdict, ceilingFor,
   type Budget, type LedgerEvent,
 } from "./lib/ledger-core.ts";
+import { audit, deadRules, glob, ownRules, parseJsonc, resolve, REQUIREMENTS, type Rule } from "./lib/permissions-core.ts";
 
 const here = import.meta.dir;
 const asJson = process.argv.includes("--json");
@@ -240,6 +241,112 @@ await check("ledger: a run id is sortable, typed and path-safe", () => {
   const b = makeRunId("L2", new Date("2026-12-14T05:00:00Z"), "same");
   const safe = /^[A-Za-z0-9._-]+$/.test(a) && a.startsWith("L2-");
   return safe && a === b ? true : "got " + a + " / " + b;
+});
+
+// ── permissions ───────────────────────────────────────────────────────────
+// The security policy is the one part of this repo where a silent break costs
+// a credential, and until now the only way to check it was to start the engine.
+// The logic lives in lib/permissions-core.ts, so these run offline on every
+// selftest — and the last block checks the config we actually ship, which is
+// what makes the guard part of the suite rather than a script nobody runs.
+
+const shippedConfig = await Bun.file(path.join(here, "../opencode.jsonc")).text();
+
+/** The shape the shipped policy is supposed to have, for use as a baseline. */
+const GOOD_POLICY: Rule[] = [
+  { action: "*", resource: "*", effect: "allow" },
+  { action: "read", resource: "*.env", effect: "deny" },
+  { action: "read", resource: "*.env.*", effect: "deny" },
+  { action: "read", resource: "*.env.example", effect: "allow" },
+  { action: "external_directory", resource: "*", effect: "ask" },
+  { action: "edit", resource: "/*", effect: "ask" },
+  { action: "read", resource: "/*", effect: "ask" },
+  { action: "shell", resource: "rm *", effect: "ask" },
+  { action: "shell", resource: "*Opencode Projects*", effect: "ask" },
+  { action: "shell", resource: "*../*", effect: "ask" },
+  { action: "skill", resource: "*", effect: "deny" },
+  { action: "skill", resource: "harness-*", effect: "allow" },
+];
+
+await check("permissions: a wildcard pattern behaves like the engine's glob", () => {
+  const hits = glob("*.env", ".env") && glob("*.env.*", ".env.example") && glob("*.env.*", ".env.local");
+  // `*.env` does NOT match `.env.local`: measured, and the reason `.env.*` is
+  // written as a second rule instead of relying on the first.
+  const misses = !glob("*.env", ".env.local") && !glob("*.env", "src/app.ts") && !glob("*.env.example", ".env.local");
+  return hits && misses ? true : JSON.stringify({ hits, misses });
+});
+
+await check("permissions: the last matching rule wins, not the first", () => {
+  const denyThenAllow: Rule[] = [
+    { action: "read", resource: "*.env.*", effect: "deny" },
+    { action: "read", resource: "*.env.example", effect: "allow" },
+  ];
+  const forward = resolve(denyThenAllow, "read", ".env.example");
+  const reversed = resolve([...denyThenAllow].reverse(), "read", ".env.example");
+  return forward === "allow" && reversed === "deny" ? true : JSON.stringify({ forward, reversed });
+});
+
+await check("permissions: a policy that lost a deny fails the audit", () => {
+  const withoutDeny: Rule[] = [
+    { action: "*", resource: "*", effect: "allow" },
+    { action: "*", resource: "*", effect: "allow" }, // the late allow that eats everything
+  ];
+  const v = audit(withoutDeny);
+  const ids = v.map((x) => x.id);
+  return ids.includes("secrets-denied") && ids.includes("skills-restricted") && v.length >= 5
+    ? true : JSON.stringify(ids);
+});
+
+await check("permissions: a clean policy passes every probe", () => {
+  const v = audit(GOOD_POLICY);
+  return v.length === 0 ? true : JSON.stringify(v.map((x) => x.id + ":" + x.got));
+});
+
+await check("permissions: order alone can kill a rule, and the audit says so", () => {
+  // The exact historical bug: the example allow written above the denies.
+  const wrongOrder: Rule[] = [...GOOD_POLICY];
+  const example = wrongOrder.findIndex((r) => r.resource === "*.env.example");
+  const [line] = wrongOrder.splice(example, 1);
+  wrongOrder.splice(1, 0, line); // back above the two denies
+  const v = audit(wrongOrder);
+  return v.length === 1 && v[0].id === "env-example-readable"
+    ? true : JSON.stringify(v.map((x) => x.id + " want=" + x.want + " got=" + x.got));
+});
+
+await check("permissions: a rule written twice with two effects is reported dead", () => {
+  const rules: Rule[] = [
+    { action: "read", resource: "*.env", effect: "deny" },
+    { action: "read", resource: "*.env", effect: "allow" },
+  ];
+  const d = deadRules(rules);
+  return d.length === 1 && d[0].rule.effect === "deny" && d[0].by.effect === "allow"
+    ? true : JSON.stringify(d);
+});
+
+await check("permissions: an overlap that is not a duplicate is not called dead", () => {
+  // `allow *.env.example` after `deny *.env.*` restores one file on purpose.
+  // A warning here would be noise, and noise is how a real warning gets missed.
+  const rules: Rule[] = [
+    { action: "read", resource: "*.env.*", effect: "deny" },
+    { action: "read", resource: "*.env.example", effect: "allow" },
+  ];
+  return deadRules(rules).length === 0 ? true : "flagged an intended overlap";
+});
+
+await check("permissions: JSONC parsing keeps a // inside a string", () => {
+  // The $schema URL is the line a naive comment-stripper eats.
+  const parsed = parseJsonc('{ "u": "https://x/y", // note\n "n": 1 }') as { u: string; n: number };
+  return parsed.u === "https://x/y" && parsed.n === 1 ? true : JSON.stringify(parsed);
+});
+
+await check("permissions: the config we ship holds every promise", () => {
+  // Not a fixture. The real file, so a bad edit cannot pass selftest.
+  const own = ownRules(shippedConfig);
+  if (own.length === 0) return "opencode.jsonc declared no permissions";
+  const v = audit(own);
+  const d = deadRules(own);
+  if (d.length) return "dead rule: " + JSON.stringify(d[0]);
+  return v.length === 0 ? true : JSON.stringify(v.map((x) => x.id + " want=" + x.want + " got=" + x.got));
 });
 
 // ── report ────────────────────────────────────────────────────────────────

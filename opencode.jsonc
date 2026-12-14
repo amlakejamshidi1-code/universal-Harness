@@ -4,18 +4,26 @@
   // ── Harness policy ─────────────────────────────────────────────────────
   // Two measured facts decide this file's shape:
   //   1. Among matching rules, the LAST one wins.
-  //   2. A project's array REPLACES the inherited policy; it does not extend it.
+  //   2. A project's array APPENDS to the inherited policy; it does not replace
+  //      it. Measured 2026-12-14: a global of three denies plus a project of one
+  //      rule resolved to eleven rules, and all three inherited rules were still
+  //      in the list (probes/step-1.1/README.md).
   // So: permissive first, every restriction after it, and the full policy
-  // written here instead of assumed inherited.
+  // written here instead of assumed inherited. The real danger is not a deleted
+  // rule but a late `allow`: because project rules land after global ones, one
+  // `allow *` in a project cancels every `deny` written before it.
   // Guard: scripts/permissions-audit.ts checks what the engine actually resolved.
   "permissions": [
     { "action": "*", "resource": "*", "effect": "allow" },
 
-    { "action": "read", "resource": "*.env.example", "effect": "allow" },
-
     // Secrets are never read.
     { "action": "read", "resource": "*.env", "effect": "deny" },
     { "action": "read", "resource": "*.env.*", "effect": "deny" },
+
+    // ...and the sample file is read back after them, on purpose. Order is the
+    // rule: written before the two denies above, this line was dead, because
+    // `*.env.*` matches `.env.example` too. Measured: the file was denied.
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
 
     // Outside the project is a decision. MEASURED, not assumed:
     //   - in a non-interactive run (`opencode run`), any rule that resolves to
