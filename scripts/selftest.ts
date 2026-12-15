@@ -17,6 +17,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { classify } from "./lib/classify-core.ts";
 import { decide, applyAnswer, recordRemainingAssumptions, rank, type Bank } from "./lib/discovery-core.ts";
+import { renderBlueprint } from "./lib/blueprint-core.ts";
 import {
   blankState, saveState, loadState, listProjects, slugify, isKnown,
   initState, setPath, UNKNOWN,
@@ -451,6 +452,34 @@ await check("gate: pre-push covers what --no-verify walks past", () => {
   // The blocking branch: the `if ! ... selftest` failure path must exit non-zero.
   const blocks = /if\s*!\s*"\$BUN"\s+scripts\/selftest\.ts[\s\S]*?exit 1/.test(text);
   return callsSelftest && blocks ? true : "pre-push would not block on failure";
+});
+
+// ── blueprint ─────────────────────────────────────────────────────────────
+// The renderer is pure, so the gate can afford to run it: one rich record in,
+// one assertion out. The deep cases (fixtures, real records, the CLI contract)
+// live in probes/step-3.0/run.ts and are run separately — a gate that takes
+// seconds stops being run, which is the failure this whole gate exists for.
+
+await check("blueprint: a rich record renders all sixteen spec sections", () => {
+  const rich = blankState({ id: "gate", name: "آزمون", category: "software", level: "L2" });
+  rich.objective = "یک هدف روشن";
+  const routing = JSON.parse(readFileSync(path.join(here, "../core/routing.json"), "utf8"));
+  const b = renderBlueprint({ state: rich, routing, modules: [], generatedAt: "2026-12-15T00:00:00.000Z" });
+  const sections = b.markdown.split("\n").filter((l) => /^## [۰-۹]+\./.test(l)).length;
+  return sections === 16 && b.totalCount === 16 ? true : `${sections} sections, totalCount ${b.totalCount}`;
+});
+
+await check("blueprint: a blank record never invents a fact", () => {
+  // The failure this guards: a renderer that fills a gap with a plausible
+  // sentence. A bare record has almost nothing, so almost everything must say
+  // (نامشخص) — and the two sections that are structurally unprovable from a
+  // record stay blank even when every other fact is present.
+  const bare = blankState({ id: "gate2", name: "خالی", level: "L1" });
+  const routing = JSON.parse(readFileSync(path.join(here, "../core/routing.json"), "utf8"));
+  const b = renderBlueprint({ state: bare, routing, modules: [], generatedAt: "2026-12-15T00:00:00.000Z" });
+  if (!b.markdown.includes(UNKNOWN)) return "no (نامشخص) anywhere on a blank record";
+  if (b.unknownSections.length < 10) return `only ${b.unknownSections.length} sections reported unknown`;
+  return true;
 });
 
 // ── report ────────────────────────────────────────────────────────────────
