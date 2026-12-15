@@ -25,7 +25,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -41,13 +41,27 @@ const record = (name: string, ok: boolean, detail = "") => cases.push({ name, ok
 const work = mkdtempSync(path.join(tmpdir(), "harness-step-6-"));
 process.on("exit", () => rmSync(work, { recursive: true, force: true }));
 
-/** Every run gets its own manifest, seeded from the committed one. */
+/**
+ * Every run gets its own *unsealed* manifest, carrying the committed plan and
+ * gate but none of its seal state. Seeding from the committed bytes made the
+ * probe depend on whether the real set happened to be sealed that day: the day
+ * it was, a refusal test started from a sealed lock and "a refusal leaves the
+ * lock unsealed" went red for the wrong reason. The probe tests the guard, not
+ * the calendar.
+ */
 function sandbox(name: string) {
   const dir = path.join(work, name);
-  cpSync(REAL_MANIFEST, path.join(work, name + ".manifest.json"));
+  const manifest = JSON.parse(readFileSync(REAL_MANIFEST, "utf8"));
+  manifest.status = "NOT SEALED";
+  manifest.sha256 = null;
+  manifest.count = 0;
+  manifest.histogram = {};
+  manifest.sealedAt = null;
+  const file = path.join(work, name + ".manifest.json");
+  writeFileSync(file, JSON.stringify(manifest, null, 2));
   return {
     dir,
-    manifest: path.join(work, name + ".manifest.json"),
+    manifest: file,
     set: path.join(work, name + ".set.json"),
   };
 }
@@ -91,10 +105,29 @@ const writeSet = (file: string, set: unknown) => writeFileSync(file, JSON.string
 const manifestBefore = readFileSync(REAL_MANIFEST, "utf8");
 {
   const manifest = JSON.parse(manifestBefore);
+  // The committed lock has two valid shapes, and nothing in between: unsealed
+  // with no hash, or sealed with a hash, the gate's count and a date. A half
+  // lock (status SEALED without a hash, or a hash on an unsealed one) is the
+  // broken case, whichever side of sealing the repository is on today.
+  const sealState = (() => {
+    if (manifest.status === "NOT SEALED") {
+      return manifest.sha256 === null && manifest.count === 0 && manifest.sealedAt === null
+        ? "unsealed"
+        : "broken";
+    }
+    if (manifest.status === "SEALED") {
+      return /^[0-9a-f]{64}$/.test(manifest.sha256 ?? "") &&
+        manifest.count === manifest.gate.total &&
+        typeof manifest.sealedAt === "string"
+        ? "sealed"
+        : "broken";
+    }
+    return "broken";
+  })();
   record(
-    "lock: the committed manifest is not sealed and has no hash",
-    manifest.status === "NOT SEALED" && manifest.sha256 === null,
-    `status=${manifest.status} sha256=${manifest.sha256}`,
+    "lock: the committed manifest is either wholly unsealed or wholly sealed",
+    sealState !== "broken",
+    `status=${manifest.status} sha256=${manifest.sha256} count=${manifest.count} sealedAt=${manifest.sealedAt}`,
   );
   record(
     "lock: it plans a distribution that adds up to the gate's total",

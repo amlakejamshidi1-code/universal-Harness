@@ -3,10 +3,20 @@
   "version": 1,
   "set": "sealed-40.json",
   "location": "outside the repository (owner-only)",
-  "status": "NOT SEALED",
-  "sha256": null,
-  "count": 0,
-  "histogram": {},
+  "status": "SEALED",
+  "sha256": "13dc1283111a922498eb5ed21cfa7f7e967850f86b22ec66688d335dff969abe",
+  "count": 40,
+  "histogram": {
+    "software": 5,
+    "learning": 5,
+    "research": 5,
+    "planning": 5,
+    "business": 4,
+    "technical": 4,
+    "writing": 4,
+    "data": 4,
+    "UNKNOWN": 4
+  },
   "planned": {
     "software": 5,
     "learning": 5,
@@ -23,5 +33,5 @@
     "total": 40,
     "minCorrect": 32
   },
-  "sealedAt": null
+  "sealedAt": "2026-12-15T22:43:08.004Z"
 }
