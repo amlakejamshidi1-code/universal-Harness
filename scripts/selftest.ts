@@ -28,6 +28,7 @@ import {
   type Budget, type LedgerEvent,
 } from "./lib/ledger-core.ts";
 import { audit, deadRules, glob, ownRules, parseJsonc, resolve, REQUIREMENTS, type Rule } from "./lib/permissions-core.ts";
+import { sealProblems, validExpectsFrom } from "./lib/sealed-core.ts";
 
 const here = import.meta.dir;
 const asJson = process.argv.includes("--json");
@@ -514,6 +515,49 @@ await check("schema: an id cannot walk out of the projects directory", () => {
   for (const id of unsafe) if (isSafeId(id)) return `isSafeId accepted ${JSON.stringify(id)}`;
   if (!isSafeId("crm-املاک")) return "isSafeId rejected a legitimate Persian id";
   return true;
+});
+
+// ── the sealed set ────────────────────────────────────────────────────────
+// `seal` and `check` each used to carry their own copy of the rules, and `seal`
+// had no copy at all: a 40-case set in one category sealed, and the next `check`
+// called it INVALID. The lock could be written over a broken set, which is not a
+// lock. One function now answers for both, and these two checks hold it.
+
+await check("sealed: seal and check judge a set by the same rules", () => {
+  const manifest = JSON.parse(readFileSync(path.join(here, "../benchmarks/sealed/manifest.json"), "utf8"));
+  const planned = Object.entries(manifest.planned as Record<string, number>);
+  const cases = planned.flatMap(([slot, n]) =>
+    Array.from({ length: n }, (_, i) => ({ id: `${slot}${i}`, slot, text: "متن", expect: slot, note: "" })),
+  );
+  const good = sealProblems({ version: 1, created: "x", cases }, manifest, planned.map(([k]) => k));
+  if (good.length) return `a well-formed set was refused: ${good[0]}`;
+
+  // Everything in one slot is the case that sealed for real before the fix.
+  const skewed = cases.map((c) => ({ ...c, expect: "software" }));
+  if (!sealProblems({ version: 1, created: "x", cases: skewed }, manifest, planned.map(([k]) => k)).length) {
+    return "a set with every case in one category was accepted";
+  }
+
+  // A gate you can shrink is not a gate: ten cases where it expects forty.
+  const short = cases.slice(0, 10);
+  if (!sealProblems({ version: 1, created: "x", cases: short }, manifest, planned.map(([k]) => k)).length) {
+    return "a set shorter than the gate's total was accepted";
+  }
+  return true;
+});
+
+await check("sealed: an expect the classifier cannot return is refused", () => {
+  const lex = JSON.parse(readFileSync(path.join(here, "../core/lexicon.json"), "utf8"));
+  const valid = validExpectsFrom(lex);
+  if (valid.length < 8) return `only ${valid.length} categories read from the lexicon`;
+  const manifest = JSON.parse(readFileSync(path.join(here, "../benchmarks/sealed/manifest.json"), "utf8"));
+  const planned = Object.entries(manifest.planned as Record<string, number>);
+  const cases = planned.flatMap(([slot, n]) =>
+    Array.from({ length: n }, (_, i) => ({ id: `${slot}${i}`, slot, text: "متن", expect: slot, note: "" })),
+  );
+  cases[0].expect = "gardening";
+  const problems = sealProblems({ version: 1, created: "x", cases }, manifest, valid);
+  return problems.some((p) => p.includes("gardening")) ? true : "an impossible expect was accepted";
 });
 
 // ── report ────────────────────────────────────────────────────────────────

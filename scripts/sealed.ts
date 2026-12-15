@@ -29,10 +29,15 @@ import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { classify } from "./lib/classify-core.ts";
+import {
+  sealProblems, histogram, validExpectsFrom,
+  type Slot, type SealedSet, type Manifest,
+} from "./lib/sealed-core.ts";
 
 const here = import.meta.dir;
 const REPO = path.resolve(here, "..");
-const MANIFEST = path.join(REPO, "benchmarks/sealed/manifest.json");
+const MANIFEST =
+  process.env.HARNESS_SEALED_MANIFEST ?? path.join(REPO, "benchmarks/sealed/manifest.json");
 
 const asJson = process.argv.includes("--json");
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -42,25 +47,6 @@ const SET =
   process.env.HARNESS_SEALED_SET ??
   path.join(homedir(), ".secrets/harness/sealed-40.json");
 
-type Slot = { id: string; slot: string; text: string; expect: string | null; note?: string; accept?: string[] };
-type SealedSet = {
-  version: number;
-  created: string;
-  gate?: { minAccuracy?: number; total?: number };
-  categories?: Array<{ category: string; planned: number }>;
-  cases: Slot[];
-};
-type Manifest = {
-  version: number;
-  set: string;
-  status: "NOT SEALED" | "SEALED";
-  sha256: string | null;
-  count: number;
-  histogram: Record<string, number>;
-  planned: Record<string, number>;
-  gate: { minAccuracy: number; total: number; minCorrect: number };
-  sealedAt: string | null;
-};
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
@@ -77,15 +63,6 @@ function locationError(file: string): string | null {
     return "the sealed set resolves inside the repository (" + path.relative(repoReal, real) + "); an agent could read and tune against it";
   }
   return null;
-}
-
-function histogram(cases: Slot[]): Record<string, number> {
-  const h: Record<string, number> = {};
-  for (const c of cases) {
-    const k = c.expect ?? "UNASSIGNED";
-    h[k] = (h[k] ?? 0) + 1;
-  }
-  return h;
 }
 
 async function load(): Promise<
@@ -163,6 +140,7 @@ if (cmd === "seal") {
   const bytes = new Uint8Array(await Bun.file(SET).arrayBuffer());
   const set = JSON.parse(new TextDecoder().decode(bytes)) as SealedSet;
   const cases = set.cases ?? [];
+  const manifest = (await Bun.file(MANIFEST).json()) as Manifest;
 
   const empty = cases.filter((c) => !c.text?.trim() || !c.expect);
   if (empty.length > 0) {
@@ -171,9 +149,22 @@ if (cmd === "seal") {
     process.exit(4);
   }
 
+  // A seal that accepts a set the checker will then call INVALID makes the lock
+  // a way to commit a broken set: measured once — a 40-case set whose
+  // distribution was all `software` sealed, and `check` rejected it afterwards.
+  // The two commands must judge the set by the same standard, so the same
+  // comparison runs here before a single byte is written.
+  const lex = await Bun.file(path.join(REPO, "core/lexicon.json")).json();
+  const validExpects = validExpectsFrom(lex);
+  const problems = sealProblems(set, manifest, validExpects);
+  if (problems.length > 0) {
+    console.error("REFUSED — the set does not match the lock it would replace:");
+    for (const p of problems) console.error("  " + p);
+    process.exit(4);
+  }
+
   const unknown = cases.filter((c) => c.expect === "UNKNOWN").length;
   const h = histogram(cases);
-  const manifest = (await Bun.file(MANIFEST).json()) as Manifest;
 
   manifest.status = "SEALED";
   manifest.sha256 = sha256(bytes);
@@ -249,16 +240,17 @@ if (cmd === "check") {
   const accuracy = correct / total;
 
   // A structural mismatch is not a low score: it means the set is not the one
-  // the manifest describes, so the gate has nothing to stand on.
-  const planned = loaded.manifest.planned;
-  const hist = histogram(loaded.set.cases);
-  const drift = Object.entries(planned).filter(([k, v]) => (hist[k] ?? 0) !== v);
-  if (drift.length > 0 || total !== gate.total) {
-    const why = drift.length
-      ? "distribution differs from the manifest: " + drift.map(([k, v]) => k + " planned " + v + ", found " + (hist[k] ?? 0)).join(" · ")
-      : "count is " + total + ", the gate expects " + gate.total;
-    if (asJson) console.log(JSON.stringify({ verdict: "INVALID", reason: why }, null, 2));
-    else console.log("INVALID — " + why);
+  // the manifest describes, so the gate has nothing to stand on. The judgment is
+  // the same function `seal` runs before writing, so a set that seals is a set
+  // that can be scored.
+  const validExpects = validExpectsFrom(lex);
+  const problems = sealProblems(loaded.set, loaded.manifest, validExpects);
+  if (problems.length > 0) {
+    if (asJson) console.log(JSON.stringify({ verdict: "INVALID", problems }, null, 2));
+    else {
+      console.log("INVALID — the set is not the one the lock describes:");
+      for (const p of problems) console.log("  " + p);
+    }
     process.exit(4);
   }
 

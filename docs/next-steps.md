@@ -18,12 +18,13 @@
 
 ```bash
 bun scripts/install-gate.ts --check # installed: true، هر دو قلاب اجراپذیر
-bun scripts/selftest.ts         # PASS 48/48
+bun scripts/selftest.ts         # PASS 50/50
 bun scripts/permissions-audit.ts # OK 21 resolved rules, all 11 effect probes hold
 bun probes/step-1.1/run.ts       # ALL PASS (چهار حالت)
 bun probes/step-1.2/run.ts       # ALL PASS 6/6  (دیوار sandbox)
 bun probes/step-3.0/run.ts       # ALL PASS 35/35 (نقشه از پرونده)
 bun probes/step-3.2/run.ts       # ALL PASS 35/35 (سند نامعتبر رد می‌شود)
+bun probes/step-6/run.ts         # ALL PASS 17/17 (مجموعهٔ قفل‌شده)
 bun scripts/validate-state.ts --all  # OK 2/2 پرونده معتبر
 ```
 
@@ -82,11 +83,19 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 
 `saveState` الان throw می‌کند — هر فراخوان تازه باید `saveStateOrExit` را صدا بزند، وگرنه جای جملهٔ فارسی، stack trace چاپ می‌شود.
 
+## گام ۶ — گارد مجموعهٔ قفل‌شده بسته شد
+
+`seal` و `check` هر کدام قوانین خودشان را داشتند و `seal` هیچ قانونی نداشت: یک مجموعهٔ ۴۰ موردی که همه‌اش `software` بود قفل شد و `check` بعدش گفت `INVALID`. قفل روی مجموعهٔ خراب نوشته می‌شد.
+
+الان یک تابع مشترک در `scripts/lib/sealed-core.ts` — شمارش، توزیع، و `expect` در دسته‌های classifier — و `seal` پیش از نوشتن همان را اجرا می‌کند. جزئیات: `probes/step-6/README.md`.
+
+**آنچه هنوز باز است:** خودِ مجموعه. هر ۴۰ جای خالی در `~/.secrets/harness/sealed-40.json` خالی است و مانيفست `NOT SEALED` است. گارد می‌سنجد که یک مجموعهٔ سالم قفل شود و خراب نه — ولی هیچ جمله‌ای برای قفل کردن هنوز نوشته نشده.
+
 ## صف کار — به همین ترتیب
 
 | # | کار | اندازه | چرا این‌جاست |
 |---|---|---|---|
-| ۱ | مجموعهٔ قفل‌شده (گام ۶) | متوسط | `sealed.ts status` → `NOT RUN` |
+| ۱ | پر کردن مجموعهٔ قفل‌شده (۴۰ جمله از زبان کاربر) | متوسط | هر ۴۰ جای خالی خالی است |
 | ۲ | پاک‌سازی نام پروژه‌های شخصی (گام ۸) | متوسط | برگشت‌ناپذیر |
 | ۳ | بازبینی مستقل نقشه (۳.۴) | کوچک | دستور `/blueprint` می‌خواهد، هنوز اجرا نمی‌شود |
 
@@ -112,7 +121,7 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 
 - **`core/projects.json` هفت نام پروژهٔ شخصی دارد و مخزن به GitHub عمومی وصل است** — و `origin/main` از قبل همین نام‌ها را دارد. حذف در کامیت بعدی کافی نیست؛ باید دربارهٔ تاریخ تصمیم گرفته شود.
 
-- **مجموعهٔ قفل‌شده:** `~/.secrets/harness/sealed-40.json` هست (۴۰ مورد، **۴۰ تای‌شان `expect` خالی**) ولی `sealed.ts status` → `NOT RUN`.
+- **مجموعهٔ قفل‌شده: گارد بسته شد، مجموعه باز است.** `seal` و `check` حالا از یک تابع مشترک در `scripts/lib/sealed-core.ts` می‌خوانند. تا گام ۶ هر کدام قوانین خودشان را داشتند و `seal` اصلاً چیزی نمی‌سنجید جز خالی‌نبودن جایگاه‌ها. `~/.secrets/harness/sealed-40.json` هست (۴۰ مورد) ولی **هر ۴۰ جای خالی خالی است** و مانيفست `NOT SEALED` است. `bun scripts/sealed.ts template` توزیع را نشان می‌دهد: software 5، learning 5، research 5، planning 5، business 4، technical 4، writing 4، data 4، UNKNOWN 4.
 
 ## سؤال باز
 
