@@ -18,7 +18,7 @@
 
 ```bash
 bun scripts/install-gate.ts --check # installed: true، هر دو قلاب اجراپذیر
-bun scripts/selftest.ts         # PASS 50/50
+bun scripts/selftest.ts         # PASS 51/51
 bun scripts/permissions-audit.ts # OK 21 resolved rules, all 11 effect probes hold
 bun probes/step-1.1/run.ts       # ALL PASS (چهار حالت)
 bun probes/step-1.2/run.ts       # ALL PASS 6/6  (دیوار sandbox)
@@ -90,6 +90,8 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 الان یک تابع مشترک در `scripts/lib/sealed-core.ts` — شمارش، توزیع، و `expect` در دسته‌های classifier — و `seal` پیش از نوشتن همان را اجرا می‌کند. جزئیات: `probes/step-6/README.md`.
 
 **آنچه هنوز باز است:** خودِ مجموعه. هر ۴۰ جای خالی در `~/.secrets/harness/sealed-40.json` خالی است و مانيفست `NOT SEALED` است. گارد می‌سنجد که یک مجموعهٔ سالم قفل شود و خراب نه — ولی هیچ جمله‌ای برای قفل کردن هنوز نوشته نشده.
+
+**پیش‌نویس برای ویرایش:** `~/.secrets/harness/sealed-40.draft.md` — ۴۰ جمله با یادداشت، نوشتهٔ دستیار به‌عنوان داربست. فرم ویرایش و مبدلش: `docs/sealed-draft.md` و `scripts/sealed-draft.ts`. جمله‌ای که دست‌نخورده بماند زبان دستیار را می‌سنجد، نه زبان کاربر.
 
 ## صف کار — به همین ترتیب
 

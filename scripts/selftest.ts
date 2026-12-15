@@ -13,7 +13,7 @@
  */
 
 import path from "node:path";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { classify } from "./lib/classify-core.ts";
 import { decide, applyAnswer, recordRemainingAssumptions, rank, type Bank } from "./lib/discovery-core.ts";
@@ -558,6 +558,41 @@ await check("sealed: an expect the classifier cannot return is refused", () => {
   cases[0].expect = "gardening";
   const problems = sealProblems({ version: 1, created: "x", cases }, manifest, valid);
   return problems.some((p) => p.includes("gardening")) ? true : "an impossible expect was accepted";
+});
+
+await check("sealed-draft: the Markdown round-trips into the set", () => {
+  // The Markdown is the form a person edits; the JSON is what the gate reads. If
+  // the converter silently drops a sentence, the set scores something nobody
+  // wrote. Built here from a tiny fixture so the check never reads the real
+  // draft, which is owner-only and may legitimately be mid-edit.
+  const md = [
+    "# draft",
+    "",
+    "## software — نرم‌افزار (1)",
+    "",
+    "### sw01",
+    "برای داروخانه یک برنامهٔ مدیریت انبار لازم دارم",
+    "یادداشت: برنامه‌ساختن، صریح.",
+    "",
+    "## UNKNOWN — نامشخص (1)",
+    "",
+    "### un01",
+    "از کجا شروع کنم؟",
+    "",
+  ].join("\n");
+  const tmp = path.join(here, "../.harness/sealed-roundtrip.md");
+  mkdirSync(path.dirname(tmp), { recursive: true });
+  try {
+    writeFileSync(tmp, md);
+    const r = spawnSync(process.execPath, [path.join(here, "sealed-draft.ts"), "--md", tmp, "--check"], { encoding: "utf8" });
+    // Two slots where the gate wants forty must fail the count, and the failure
+    // has to name it — a converter that reports "clean" here is the bug.
+    if (r.status === 0) return "two slots passed a forty-slot gate";
+    if (!/40/.test(r.stdout + r.stderr)) return "the refusal did not name the count";
+    return true;
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 });
 
 // ── report ────────────────────────────────────────────────────────────────
