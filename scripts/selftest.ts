@@ -20,8 +20,9 @@ import { decide, applyAnswer, recordRemainingAssumptions, rank, type Bank } from
 import { renderBlueprint } from "./lib/blueprint-core.ts";
 import {
   blankState, saveState, loadState, listProjects, slugify, isKnown,
-  initState, setPath, UNKNOWN,
+  initState, setPath, isSafeId, UNKNOWN,
 } from "./lib/state-core.ts";
+import { validateRecord, auditSchema } from "./lib/validate-state-core.ts";
 import {
   makeRunId, parseEngineLine, summarize, violations, stepVerdict, ceilingFor,
   type Budget, type LedgerEvent,
@@ -479,6 +480,39 @@ await check("blueprint: a blank record never invents a fact", () => {
   const b = renderBlueprint({ state: bare, routing, modules: [], generatedAt: "2026-12-15T00:00:00.000Z" });
   if (!b.markdown.includes(UNKNOWN)) return "no (نامشخص) anywhere on a blank record";
   if (b.unknownSections.length < 10) return `only ${b.unknownSections.length} sections reported unknown`;
+  return true;
+});
+
+// ── the record's schema ───────────────────────────────────────────────────
+// The template was prose with keys named `fields` and `isolation`: nothing read
+// it, so nothing rejected a malformed record. Now saveState refuses one. These
+// two checks hold the two halves: the schema is real, and the writer consults it.
+
+await check("schema: the template is a JSON Schema, not prose about one", () => {
+  const s = JSON.parse(readFileSync(path.join(here, "../templates/state.schema.json"), "utf8"));
+  if (typeof s.properties !== "object") return "no properties — this is not a schema";
+  if (!Array.isArray(s.required)) return "no required list";
+  if ("fields" in s) return "still has the old prose `fields` key";
+  const unknown = auditSchema(s);
+  return unknown.length === 0 ? true : `unknown keyword: ${unknown[0].path}: ${unknown[0].message}`;
+});
+
+await check("schema: a record with an impossible value is refused by the validator", () => {
+  const schema = JSON.parse(readFileSync(path.join(here, "../templates/state.schema.json"), "utf8"));
+  const s = blankState({ id: "gate-schema", name: "آزمون", level: "L1" });
+  const clean = validateRecord(s, schema);
+  if (clean.length) return `a blank record should be valid: ${clean[0].path}: ${clean[0].message}`;
+  const broken = validateRecord({ ...s, level: "L9" }, schema);
+  return broken.length > 0 ? true : "an impossible level validated clean";
+});
+
+await check("schema: an id cannot walk out of the projects directory", () => {
+  // Verified by hand before the fix: loadState("../../../../tmp/x") really read
+  // a record from outside .harness/projects. The id is a command-line argument,
+  // so this was reachable, not theoretical.
+  const unsafe = ["../x", "/etc/passwd", "a/b", "a\\b", "", "a\0b"];
+  for (const id of unsafe) if (isSafeId(id)) return `isSafeId accepted ${JSON.stringify(id)}`;
+  if (!isSafeId("crm-املاک")) return "isSafeId rejected a legitimate Persian id";
   return true;
 });
 

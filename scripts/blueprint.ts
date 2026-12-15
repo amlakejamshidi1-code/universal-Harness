@@ -28,7 +28,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { loadState, saveState, projectDir } from "./lib/state-core.ts";
+import { loadState, saveStateOrExit, projectDir, isSafeId } from "./lib/state-core.ts";
 import { renderBlueprint, type Routing } from "./lib/blueprint-core.ts";
 
 const here = import.meta.dir;
@@ -48,7 +48,11 @@ if (!id) {
 
 const state = await loadState(id);
 if (!state) {
-  console.error(`پروژه پیدا نشد: ${projectDir(id)}/state.json`);
+  console.error(
+    isSafeId(id)
+      ? `پروژه پیدا نشد: ${projectDir(id)}/state.json`
+      : `شناسهٔ پروژه نامعتبر است: ${JSON.stringify(id)} — شناسه یک نام پوشه است، پس نمی‌تواند «/» یا «..» داشته باشد.`,
+  );
   process.exit(3);
 }
 
@@ -110,7 +114,7 @@ await Bun.write(blueprintPath, blueprint.markdown);
 // The record is the entry point every other command reads, so the path is
 // recorded there and not only in the prose of this script.
 state.blueprint = path.relative(REPO, blueprintPath);
-await saveState(state);
+await saveStateOrExit(state);
 
 // A blueprint with blanks is still worth writing — it shows where the plan is
 // standing on nothing. That is a finding to report, not a failure to hide.

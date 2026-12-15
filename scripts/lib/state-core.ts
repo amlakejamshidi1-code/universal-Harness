@@ -11,6 +11,7 @@
  */
 
 import path from "node:path";
+import type { SchemaError } from "./validate-state-core.ts";
 
 export const UNKNOWN = "(نامشخص)";
 
@@ -109,17 +110,32 @@ export function blankState(args: {
 
 // The record directory is anchored to the repository, never to the shell's
 // working directory: running a Harness script from inside a project must not
-// make it look somewhere else and silently claim "project not found".
-// Anchored to the repository, never to the shell's working directory: running a
-// Harness script from inside a project must not make it look elsewhere and
-// silently claim "project not found". import.meta.dir, not a file URL — a URL
-// pathname percent-encodes the space in "Opencode Projects".
-// Joins use path.join: string concatenation produced "scripts/lib/../..." paths
-// that resolved wrongly.
+// make it look elsewhere and silently claim "project not found". import.meta.dir,
+// not a file URL — a URL pathname percent-encodes the space in "Opencode
+// Projects". Joins use path.join: string concatenation produced
+// "scripts/lib/../..." paths that resolved wrongly.
 const REPO_ROOT = path.resolve(import.meta.dir, "../..");
 const ROOT = path.join(REPO_ROOT, ".harness", "projects");
 
+/**
+ * A project id becomes a directory name, so an id that can leave `ROOT` is a
+ * path traversal, not a name. `loadState("../../../../tmp/escape")` really did
+ * read a record from outside .harness/projects — verified, not theorised — and
+ * `id` comes straight from a command-line argument.
+ *
+ * The check is on the resolved path, not on the string: refusing "../" by
+ * substring would still let an absolute path or an encoded form through, while
+ * asserting the resolved result is inside ROOT covers every spelling.
+ */
+export function isSafeId(id: string): boolean {
+  if (typeof id !== "string" || id.length === 0 || id.length > 64) return false;
+  if (id.includes("\0") || id.includes("/") || id.includes("\\")) return false;
+  const resolved = path.resolve(ROOT, id);
+  return resolved.startsWith(ROOT + path.sep) && path.dirname(resolved) === ROOT;
+}
+
 export function projectDir(id: string): string {
+  if (!isSafeId(id)) throw new Error(`شناسهٔ پروژه نامعتبر است: ${JSON.stringify(id)}`);
   return path.join(ROOT, id);
 }
 
@@ -128,12 +144,68 @@ export function statePath(id: string): string {
 }
 
 export async function loadState(id: string): Promise<ProjectState | null> {
+  // An unsafe id is "no such project", not a crash: every caller already has a
+  // not-found path, and a stack trace here would turn a bad argument into what
+  // looks like a broken installation.
+  if (!isSafeId(id)) return null;
   const f = Bun.file(statePath(id));
   if (!(await f.exists())) return null;
   return (await f.json()) as ProjectState;
 }
 
+/**
+ * A record that fails the schema is refused at the writer, not reported at the
+ * reader. Reporting on read was the old plan and it is the weaker one: by then
+ * the bad record is on disk, every command that reads it inherits the problem,
+ * and the person who wrote it has moved on. Refusing at saveState means an
+ * invalid record cannot exist, so there is nothing later to catch.
+ *
+ * The schema is loaded once per process and cached: saveState is called on
+ * every mutation and re-reading the template each time would make the cheap
+ * path the slow one.
+ */
+let schemaCache: unknown | null = null;
+async function stateSchema(): Promise<unknown> {
+  if (schemaCache === null) {
+    schemaCache = await Bun.file(path.join(REPO_ROOT, "templates/state.schema.json")).json();
+  }
+  return schemaCache;
+}
+
+export class InvalidRecordError extends Error {
+  constructor(public readonly problems: SchemaError[]) {
+    super("پرونده با طرح نمی‌خواند:\n" + problems.map((p) => `  ${p.path}: ${p.message}`).join("\n"));
+    this.name = "InvalidRecordError";
+  }
+}
+
+/**
+ * Save, and turn a schema refusal into a sentence instead of a stack trace.
+ *
+ * The throw is correct — an invalid record must not reach the disk — but every
+ * CLI would otherwise print Bun's default crash dump, which reads as "the tool
+ * is broken" rather than "this value is not allowed". Callers that need the
+ * exit code pass their own; the default is 1 because a refused write is a
+ * failed command.
+ */
+export async function saveStateOrExit(s: ProjectState, exitCode = 1): Promise<string> {
+  try {
+    return await saveState(s);
+  } catch (e) {
+    if (e instanceof InvalidRecordError) {
+      console.error("نوشتن انجام نشد — پرونده با طرح نمی‌خواند:");
+      for (const p of e.problems) console.error(`  ${p.path}: ${p.message}`);
+      console.error("\nهیچ فایلی تغییر نکرد.");
+      process.exit(exitCode);
+    }
+    throw e;
+  }
+}
+
 export async function saveState(s: ProjectState): Promise<string> {
+  const { validateRecord } = await import("./validate-state-core.ts");
+  const problems = validateRecord(s, await stateSchema());
+  if (problems.length) throw new InvalidRecordError(problems);
   s.updatedAt = new Date().toISOString();
   const path = statePath(s.id);
   await Bun.write(path, JSON.stringify(s, null, 2) + "\n");

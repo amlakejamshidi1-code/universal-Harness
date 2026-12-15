@@ -1,7 +1,7 @@
 # قدم‌های بعدی — وضعیت تحویل بین سشن‌ها
 
 > این فایل **حافظهٔ کاری** پروژه است، نه گزارش. سشن تازه از همین‌جا شروع می‌کند.
-> آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۱۵ — دروازهٔ `selftest` نصب و اثبات شد؛ درخت تمیز.
+> آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۱۵ — اعتبارسنج پرونده ساخته شد؛ سند نامعتبر حالا رد می‌شود.
 > یادگیری کامل گام ۱ در حافظهٔ LifeOS هم ثبت شد:
 > `~/.claude/LIFEOS/MEMORY/LEARNING/SYSTEM/2026-12/2026-12-14-opencode-permissions-append-not-replace.md`
 
@@ -18,11 +18,13 @@
 
 ```bash
 bun scripts/install-gate.ts --check # installed: true، هر دو قلاب اجراپذیر
-bun scripts/selftest.ts         # PASS 45/45
+bun scripts/selftest.ts         # PASS 48/48
 bun scripts/permissions-audit.ts # OK 21 resolved rules, all 11 effect probes hold
 bun probes/step-1.1/run.ts       # ALL PASS (چهار حالت)
 bun probes/step-1.2/run.ts       # ALL PASS 6/6  (دیوار sandbox)
 bun probes/step-3.0/run.ts       # ALL PASS 35/35 (نقشه از پرونده)
+bun probes/step-3.2/run.ts       # ALL PASS 35/35 (سند نامعتبر رد می‌شود)
+bun scripts/validate-state.ts --all  # OK 2/2 پرونده معتبر
 ```
 
 ## گام ۲ — دروازهٔ `selftest` نصب شد
@@ -66,14 +68,27 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 
 دو بخش عمداً همیشه `(نامشخص)` است: **ریسک‌ها** (پرونده فقط شمارش می‌کند، سنجش نکرده) و **ماژول‌های لازم** (می‌داند چه ماژولی هست، نه این پروژه کدام را می‌خواهد).
 
+## گام ۳.۲ — سند نامعتبر حالا رد می‌شود
+
+`templates/state.schema.json` یک توصیف متنی بود با کلیدهای `fields` و `isolation`. هیچ‌چیز آن را نمی‌خواند، پس هیچ سند نامعتبری رد نمی‌شد.
+
+```
+نویسنده    saveState اعتبارسنجی می‌کند و InvalidRecordError می‌دهد — نه خواننده
+شناسه      isSafeId روی مسیر resolve‌شده کار می‌کند، نه رشته
+واژه‌کلید   مجموعه بسته است؛ واژه‌کلید ناشناخته در خودِ طرح خطاست
+```
+
+دو سوراخ واقعی موقع ساختن پیدا شد و هر دو با تست منفی اثبات شدند: `additionalProperties` وقتی نقشه بود نادیده گرفته می‌شد، و `loadState("../../../../tmp/x")` واقعاً پرونده‌ای از بیرون `.harness/projects` خواند. جزئیات: `probes/step-3.2/README.md`.
+
+`saveState` الان throw می‌کند — هر فراخوان تازه باید `saveStateOrExit` را صدا بزند، وگرنه جای جملهٔ فارسی، stack trace چاپ می‌شود.
+
 ## صف کار — به همین ترتیب
 
 | # | کار | اندازه | چرا این‌جاست |
 |---|---|---|---|
-| ۱ | `state.schema.json` → اعتبارسنج واقعی (۳.۲) | کوچک | سند نامعتبر الان رد نمی‌شود |
-| ۲ | مجموعهٔ قفل‌شده (گام ۶) | متوسط | `sealed.ts status` → `NOT RUN` |
-| ۳ | پاک‌سازی نام پروژه‌های شخصی (گام ۸) | متوسط | برگشت‌ناپذیر |
-| ۴ | بازبینی مستقل نقشه (۳.۴) | کوچک | دستور `/blueprint` می‌خواهد، هنوز اجرا نمی‌شود |
+| ۱ | مجموعهٔ قفل‌شده (گام ۶) | متوسط | `sealed.ts status` → `NOT RUN` |
+| ۲ | پاک‌سازی نام پروژه‌های شخصی (گام ۸) | متوسط | برگشت‌ناپذیر |
+| ۳ | بازبینی مستقل نقشه (۳.۴) | کوچک | دستور `/blueprint` می‌خواهد، هنوز اجرا نمی‌شود |
 
 ## تله‌ها — این‌ها را دوباره کشف نکن
 
@@ -91,7 +106,7 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 
 - **`selftest` الان دروازه دارد.** `core.hooksPath = .githooks`؛ `pre-commit` و `pre-push` هر دو `selftest` را اجرا می‌کنند. کلون تازه تا `bun scripts/install-gate.ts` را اجرا نکند، چک `gate: git is pointed at the project hooks` قرمز است — که حالت درست است، نه «مشکلی نیست». `--no-verify` از `pre-commit` می‌گذرد ولی `pre-push` جلویش را می‌گیرد.
 
-- **`templates/state.schema.json` یک JSON Schema نیست.** کلیدهایش `$comment, version, fields, isolation` است — نه `properties`، نه `required`.
+- **`templates/state.schema.json` الان یک JSON Schema واقعی است** (JSON Schema 2020-12، ۲۳ فیلد اجباری). تا گام ۳.۲ یک توصیف متنی با کلیدهای `fields` و `isolation` بود و هیچ‌چیز آن را نمی‌خواند. دو انحراف عمدی: `constraints` **شیء** است نه آرایه (قالب قدیمی غلط می‌گفت)، و ریشه `additionalProperties: true` دارد چون پرونده‌های واقعی `greenfield` و `requirements` را می‌نویسند که `ProjectState` اعلام نکرده. سخت‌گیرتر کردنش یعنی رد کردن پرونده‌ای که برای توصیفش نوشته شده.
 
 - **`scripts/blueprint.ts` هست و از پرونده می‌خواند.** شانزده بخش spec §۶؛ جای خالی `(نامشخص)` می‌ماند. سه منبع قبلاً سه عدد می‌گفتند (۱۶ spec، ۱۲ گزارش فاز ۳، ۱۳ دستور) — spec مرجع شد. **`--force` لازم است** برای بازنویسی، چون نقشه ممکن است ویرایش دستی داشته باشد.
 

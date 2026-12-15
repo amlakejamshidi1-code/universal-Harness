@@ -14,7 +14,7 @@
  *   bun scripts/discovery.ts --json ...
  */
 
-import { loadState, saveState, projectDir } from "./lib/state-core.ts";
+import { loadState, saveStateOrExit, projectDir, isSafeId } from "./lib/state-core.ts";
 import { decide, applyAnswer, recordRemainingAssumptions, rank, type Bank } from "./lib/discovery-core.ts";
 
 const here = import.meta.dir;
@@ -31,7 +31,7 @@ if (!cmd || !id) {
 const bank: Bank = await Bun.file(`${here}/../core/questions.json`).json();
 const state = await loadState(id);
 if (!state) {
-  console.error(`پروژه پیدا نشد: ${projectDir(id)}/state.json`);
+  console.error(`پروژه پیدا نشد: ${isSafeId(id) ? projectDir(id) + "/state.json" : "شناسهٔ نامعتبر " + JSON.stringify(id)}`);
   process.exit(3);
 }
 
@@ -44,7 +44,7 @@ if (cmd === "next") {
   if (d.kind === "stop") {
     recordRemainingAssumptions(bank, state);
     state.discovery.stoppedReason = d.reason;
-    await saveState(state);
+    await saveStateOrExit(state);
     out({ decision: d, state: state.discovery }, `پرسشی باقی نماند — دلیل: ${d.reason}\n${d.doneBecause.map((x) => "· " + x).join("\n") || ""}`);
   } else {
     const q = d.candidate.q;
@@ -56,7 +56,7 @@ if (cmd === "next") {
   if (!q) { console.error(`سؤال ناشناخته: ${qid}`); process.exit(4); }
   if (!value?.trim()) { console.error("جواب خالی است."); process.exit(5); }
   applyAnswer(state, q, value.trim(), cmd === "assume" ? "assumed" : "user");
-  await saveState(state);
+  await saveStateOrExit(state);
   const d = decide(bank, state);
   out(
     { saved: { [qid!]: value }, decision: d },

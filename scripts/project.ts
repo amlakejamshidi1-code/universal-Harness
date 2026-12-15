@@ -21,8 +21,8 @@
  */
 
 import {
-  initState, loadState, saveState, listProjects, slugify,
-  setPath, isKnown, UNKNOWN, type Label,
+  initState, loadState, saveState, saveStateOrExit, listProjects, slugify,
+  setPath, isKnown, isSafeId, UNKNOWN, type Label,
 } from "./lib/state-core.ts";
 
 const here = import.meta.dir;
@@ -57,6 +57,16 @@ if (cmd === "init") {
   const name = rest[0];
   if (!name) { console.error("نام پروژه لازم است."); process.exit(2); }
   const id = flag("id") ?? slugify(name);
+  // `--id` is the one way a caller can choose the directory name, so it is the
+  // one place an id must be refused rather than repaired: quietly rewriting an
+  // id the user asked for would silently create the project somewhere else.
+  if (!isSafeId(id)) {
+    console.error(
+      `شناسهٔ پروژه نامعتبر است: ${JSON.stringify(id)}\n` +
+        "شناسه یک نام پوشه است: بدون «/»، بدون «\\»، بدون «..»، حداکثر ۶۴ نویسه.",
+    );
+    process.exit(2);
+  }
   const lex = await Bun.file(`${here}/../core/lexicon.json`).json();
   let category = flag("category") ?? null;
   let subCategories: string[] = [];
@@ -124,7 +134,7 @@ else if (cmd === "set") {
   const s = await loadState(id);
   if (!s) { console.error("پروژه پیدا نشد."); process.exit(3); }
   setPath(s, path, value);
-  await saveState(s);
+  await saveStateOrExit(s);
   say({ id, path, value }, `ثبت شد: ${path} = ${value}`);
 }
 
@@ -134,7 +144,7 @@ else if (cmd === "decide") {
   const s = await loadState(id);
   if (!s) { console.error("پروژه پیدا نشد."); process.exit(3); }
   s.decisions.push({ date: new Date().toISOString(), decision, reason: reason ?? UNKNOWN });
-  await saveState(s);
+  await saveStateOrExit(s);
   say({ decisions: s.decisions.length }, `تصمیم ثبت شد (${s.decisions.length}).`);
 }
 
@@ -149,7 +159,7 @@ else if (cmd === "verify") {
   if (!s) { console.error("پروژه پیدا نشد."); process.exit(3); }
   s.verifications.push({ what, label, evidence: evidence ?? "" });
   if (label === "FAIL" || label === "NOT RUN") s.openIssues.push(`${what}: ${label}${evidence ? " — " + evidence : ""}`);
-  await saveState(s);
+  await saveStateOrExit(s);
   say({ verifications: s.verifications }, `ثبت شد: ${label} · ${what}`);
 }
 
@@ -158,7 +168,7 @@ else if (cmd === "note") {
   const s = await loadState(id!);
   if (!s) { console.error("پروژه پیدا نشد."); process.exit(3); }
   s.lessons.push(text!);
-  await saveState(s);
+  await saveStateOrExit(s);
   say({ lessons: s.lessons.length }, "یادداشت ثبت شد.");
 }
 
