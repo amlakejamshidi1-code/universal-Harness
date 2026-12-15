@@ -194,6 +194,11 @@ const manifestBefore = readFileSync(REAL_MANIFEST, "utf8");
     sealed.status === 0 && /SEALED/.test(sealed.out),
     `exit ${sealed.status}: ${sealed.out.split("\n")[0]}`,
   );
+  record(
+    "seal: the report names the manifest it actually wrote",
+    sealed.out.includes(s.manifest),
+    `the output did not name ${s.manifest}`,
+  );
 
   const manifest = JSON.parse(readFileSync(s.manifest, "utf8"));
   record(
@@ -250,7 +255,79 @@ const manifestBefore = readFileSync(REAL_MANIFEST, "utf8");
   );
 }
 
-// ── 5. the probe left the committed lock alone ─────────────────────────────
+// ── 5. the draft converter is closed against fields it does not know ───────
+// A converter that silently drops the line it does not recognise lets an author
+// write `unknown_kind:` and believe it is in the set. The first version of the
+// converter dropped `unknown_kind` and `accept` exactly that way.
+{
+  const good = [
+    "# draft",
+    "",
+    "## software — نرم‌افزار (1)",
+    "",
+    "### sw01",
+    "یک برنامه برای داروخانه بساز",
+    "یادداشت: ساخت نرم‌افزار.",
+    "",
+  ].join("\n");
+  const bad = [
+    "# draft",
+    "",
+    "## software — نرم‌افزار (1)",
+    "",
+    "### sw01",
+    "یک برنامه برای داروخانه بساز",
+    "فیلد ساختگی: مقدار",
+    "",
+  ].join("\n");
+
+  const runDraft = (text: string) => {
+    const f = path.join(work, `draft-${Math.random().toString(36).slice(2)}.md`);
+    writeFileSync(f, text);
+    const r = spawnSync(process.execPath, [path.join(REPO, "scripts/sealed-draft.ts"), "--md", f, "--check"], {
+      cwd: REPO, encoding: "utf8",
+    });
+    rmSync(f, { force: true });
+    return { status: r.status ?? -1, out: (r.stdout ?? "") + (r.stderr ?? "") };
+  };
+
+  // The fixture has one slot where the gate wants forty, so the count complaint
+  // is expected too. What is being checked is that the unknown field is NAMED:
+  // a converter that drops it exits 0 with no mention of it anywhere.
+  const refused = runDraft(bad);
+  record(
+    "draft: an unknown field is refused, not dropped",
+    refused.status !== 0 && /فیلد ساختگی/.test(refused.out),
+    `exit ${refused.status}: ${refused.out.trim().split("\n")[0]}`,
+  );
+
+  // A `##` heading that is not a category is prose, not a broken category.
+  const prose = runDraft(good.replace("# draft", "# draft\n\n## قرارداد برچسب‌گذاری\n\n- هر نمونه یک expect دارد.\n"));
+  record(
+    "draft: a prose heading is not mistaken for a category",
+    !/سرفصل دسته شناخته نشد/.test(prose.out),
+    prose.out.trim().split("\n")[0] ?? "",
+  );
+
+  // `unknown_kind` written inside the note must survive into the set.
+  const inline = runDraft([
+    "# draft",
+    "",
+    "## UNKNOWN — نامشخص (1)",
+    "",
+    "### un01",
+    "از کجا شروع کنم؟",
+    "یادداشت: `unknown_kind: underspecified` — موضوع معلوم نیست.",
+    "",
+  ].join("\n"));
+  record(
+    "draft: unknown_kind written inside the note is carried",
+    !/نوع نامشخص ندارد/.test(inline.out),
+    inline.out.trim().split("\n")[0] ?? "",
+  );
+}
+
+// ── 6. the probe left the committed lock alone ─────────────────────────────
 record(
   "lock: the committed manifest is byte-identical after the probe",
   readFileSync(REAL_MANIFEST, "utf8") === manifestBefore,

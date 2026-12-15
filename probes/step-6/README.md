@@ -3,7 +3,7 @@
 `scripts/sealed.ts` کامل بود: سه حکم (`PASS`، `FAIL`، `NOT RUN`)، بررسی هش، بررسی مسیر، و ۴۰ جای خالی در `~/.secrets/harness/sealed-40.json`. ولی پرونده **قفل نشده بود** و هر ۴۰ جای خالی خالی بود. پس `sealed.ts status` می‌گفت `NOT RUN`.
 
 ```bash
-bun probes/step-6/run.ts        # ALL PASS 17/17
+bun probes/step-6/run.ts        # ALL PASS 20/20
 bun scripts/sealed.ts status    # NOT RUN — the set is not sealed yet
 bun scripts/sealed.ts template  # ۴۰ جای خالی در ۹ دسته
 ```
@@ -44,11 +44,23 @@ FAIL  sealed: seal and check judge a set by the same rules  → a set with every
 FAIL  seal: a set with the wrong distribution is refused     → exit 0: SEALED
 ```
 
-با برگرداندن: selftest ۵۰/۵۰، probe ۱۷/۱۷.
+با برگرداندن: selftest ۵۳/۵۳، probe ۲۰/۲۰.
 
 ## چرا `seal` حالا پیش از نوشتن می‌سنجد
 
 رد شدن در نویسنده، نه در خواننده — همان تصمیمی که در گام ۳.۲ برای `saveState` گرفته شد. اگر `seal` بپذیرد و `check` بعداً رد کند، قفل یک تزئین است: فایلی که می‌گوید «قفل شد» برای مجموعه‌ای که هیچ ارزشی ندارد.
+
+## سه تغییری که بعد از بازبینی پیش‌نویس آمد
+
+پیش‌نویس ۴۰ جمله‌ای بازبینی شد و سه سوراخ را نشان داد. هر سه با همان روش سنجیده شدند: قاعده را بشکن، ببین چک قرمز می‌شود.
+
+| سوراخ | اندازه‌گیری قبل از اصلاح | حالا |
+|---|---|---|
+| `UNKNOWN` با `clarify` درست شمرده می‌شد | classifier‌ای که دسته نام می‌برد و بعد سؤال می‌پرسد، نمرهٔ کامل می‌گرفت | `category === null` شرط است؛ `clarify` جدا شمرده می‌شود |
+| `accept` بررسی نمی‌شد | `accept: ["gardening"]` را `seal` قبول کرد | هر عضو باید دستهٔ واقعی باشد، و `expect` باید در لیست باشد |
+| مبدل فیلد ناشناخته را بی‌صدا می‌انداخت | `unknown_kind` و `accept` از Markdown به JSON نمی‌رسیدند | هر خط `کلید:` ناشناخته خطاست |
+
+عدد امتیاز با این تغییرها جابه‌جا نشد (۲۵/۴۰ قبل و بعد)، چون تغییر دربارهٔ چیزی است که دروازه فردا پاداش می‌دهد، نه امروز. چیزی که عوض شد گزارش است: حالا می‌گوید چند خطا از نوع `underspecified` بود و چند تا اشتباه دسته — و این دو درمان مختلف می‌خواهند.
 
 ## آنچه این probe ثابت نمی‌کند
 

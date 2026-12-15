@@ -28,7 +28,7 @@ import {
   type Budget, type LedgerEvent,
 } from "./lib/ledger-core.ts";
 import { audit, deadRules, glob, ownRules, parseJsonc, resolve, REQUIREMENTS, type Rule } from "./lib/permissions-core.ts";
-import { sealProblems, validExpectsFrom } from "./lib/sealed-core.ts";
+import { sealProblems, validExpectsFrom, judge } from "./lib/sealed-core.ts";
 
 const here = import.meta.dir;
 const asJson = process.argv.includes("--json");
@@ -593,6 +593,40 @@ await check("sealed-draft: the Markdown round-trips into the set", () => {
   } finally {
     rmSync(tmp, { force: true });
   }
+});
+
+await check("sealed: a named category is not a correct UNKNOWN, and asking is counted apart", () => {
+  // The rule this replaced counted `clarify: true` as a correct UNKNOWN, so a
+  // classifier that guessed and then offered to clarify scored full on every
+  // unknown slot. Measured: the change moves no number today, it changes what
+  // the gate rewards tomorrow.
+  const cases = [{ id: "un01", slot: "UNKNOWN", text: "x", expect: "UNKNOWN" }];
+  const guessed = judge(cases, () => ({ category: "research", clarify: true, confidence: "low" }))[0];
+  if (guessed.ok) return "a named category counted as a correct UNKNOWN";
+  if (!guessed.asked) return "the clarify flag was not reported";
+  const silent = judge(cases, () => ({ category: null, clarify: true, confidence: "low" }))[0];
+  return silent.ok && silent.asked ? true : "a silent classifier with clarify was not counted correct and asking";
+});
+
+await check("sealed: accept is scrutinised like expect, and unknown_kind must fit its slot", () => {
+  const manifest = JSON.parse(readFileSync(path.join(here, "../benchmarks/sealed/manifest.json"), "utf8"));
+  const planned = Object.entries(manifest.planned as Record<string, number>);
+  const valid = planned.map(([k]) => k);
+  const full = planned.flatMap(([slot, n]) =>
+    Array.from({ length: n }, (_, i) => ({ id: `${slot}${i}`, slot, text: "متن", expect: slot, note: "" })),
+  );
+  const check1 = (mutate: (c: any[]) => void) => {
+    const cases: any[] = structuredClone(full);
+    mutate(cases);
+    return sealProblems({ version: 1, created: "x", cases }, manifest, valid);
+  };
+
+  if (!check1((c) => (c[0].accept = ["gardening"])).length) return "accept naming a nonexistent category was accepted";
+  if (!check1((c) => (c[0].accept = ["data"])).length) return "accept without its own expect was accepted";
+  if (check1((c) => (c[0].accept = [c[0].expect, "data"])).length) return "a valid accept list was refused";
+  if (!check1((c) => (c[0].unknown_kind = "underspecified")).length) return "unknown_kind on a non-UNKNOWN slot was accepted";
+  if (!check1((c) => (c[0].accept = [])).length) return "an empty accept list was accepted";
+  return true;
 });
 
 // ── report ────────────────────────────────────────────────────────────────

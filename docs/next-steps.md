@@ -18,13 +18,13 @@
 
 ```bash
 bun scripts/install-gate.ts --check # installed: true، هر دو قلاب اجراپذیر
-bun scripts/selftest.ts         # PASS 51/51
+bun scripts/selftest.ts         # PASS 53/53
 bun scripts/permissions-audit.ts # OK 21 resolved rules, all 11 effect probes hold
 bun probes/step-1.1/run.ts       # ALL PASS (چهار حالت)
 bun probes/step-1.2/run.ts       # ALL PASS 6/6  (دیوار sandbox)
 bun probes/step-3.0/run.ts       # ALL PASS 35/35 (نقشه از پرونده)
 bun probes/step-3.2/run.ts       # ALL PASS 35/35 (سند نامعتبر رد می‌شود)
-bun probes/step-6/run.ts         # ALL PASS 17/17 (مجموعهٔ قفل‌شده)
+bun probes/step-6/run.ts         # ALL PASS 20/20 (مجموعهٔ قفل‌شده)
 bun scripts/validate-state.ts --all  # OK 2/2 پرونده معتبر
 ```
 
@@ -87,11 +87,15 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 
 `seal` و `check` هر کدام قوانین خودشان را داشتند و `seal` هیچ قانونی نداشت: یک مجموعهٔ ۴۰ موردی که همه‌اش `software` بود قفل شد و `check` بعدش گفت `INVALID`. قفل روی مجموعهٔ خراب نوشته می‌شد.
 
-الان یک تابع مشترک در `scripts/lib/sealed-core.ts` — شمارش، توزیع، و `expect` در دسته‌های classifier — و `seal` پیش از نوشتن همان را اجرا می‌کند. جزئیات: `probes/step-6/README.md`.
+الان یک تابع مشترک در `scripts/lib/sealed-core.ts` — شمارش، توزیع، `expect` در دسته‌های classifier، `accept`، و `unknown_kind` — و `seal` پیش از نوشتن همان را اجرا می‌کند. خودِ امتیازدهی هم از CLI به همان ماژول آمد تا سنجیدنی باشد. جزئیات: `probes/step-6/README.md`.
+
+**سه سوراخ که بازبینی پیش‌نویس لو داد:** `UNKNOWN` با `clarify` درست شمرده می‌شد (هر classifier محتاطی نمرهٔ کامل می‌گرفت) · `accept` بررسی نمی‌شد (`accept: ["gardening"]` قبول شد) · مبدل فیلد ناشناخته را بی‌صدا می‌انداخت. هر سه بسته شد و با شکستن قاعده قرمز می‌شوند. عدد امتیاز عوض نشد؛ گزارش عوض شد.
 
 **آنچه هنوز باز است:** خودِ مجموعه. هر ۴۰ جای خالی در `~/.secrets/harness/sealed-40.json` خالی است و مانيفست `NOT SEALED` است. گارد می‌سنجد که یک مجموعهٔ سالم قفل شود و خراب نه — ولی هیچ جمله‌ای برای قفل کردن هنوز نوشته نشده.
 
 **پیش‌نویس برای ویرایش:** `~/.secrets/harness/sealed-40.draft.md` — ۴۰ جمله با یادداشت، نوشتهٔ دستیار به‌عنوان داربست. فرم ویرایش و مبدلش: `docs/sealed-draft.md` و `scripts/sealed-draft.ts`. جمله‌ای که دست‌نخورده بماند زبان دستیار را می‌سنجد، نه زبان کاربر.
+
+**نسخهٔ بازبینی‌شدهٔ کاربر:** یک پیش‌نویس ۴۰ جمله‌ای دیگر هم هست که کاربر خودش نوشت (`r7-40-review-draft.md`، بیرون از مخزن). روی classifier فعلی **۲۵/۴۰** می‌گیرد، با ۷ خطای اطمینان‌بالا. این عدد اندازه‌گیری نیست — ایرادشماری است، چون واژگان روی همان جمله‌هایی تنظیم شده بود که دستیار نوشت. ولی نشان می‌دهد کجا باید اصلاح شود: واژه‌های دامنه (`فروش`، `آمار`) بر فعل غالب می‌شوند.
 
 ## صف کار — به همین ترتیب
 

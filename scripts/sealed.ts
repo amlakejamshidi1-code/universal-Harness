@@ -30,7 +30,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { classify } from "./lib/classify-core.ts";
 import {
-  sealProblems, histogram, validExpectsFrom,
+  sealProblems, histogram, validExpectsFrom, judge, setShape,
   type Slot, type SealedSet, type Manifest,
 } from "./lib/sealed-core.ts";
 
@@ -174,10 +174,15 @@ if (cmd === "seal") {
 
   await Bun.write(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
   console.log("SEALED");
-  console.log("  file:   " + SET);
-  console.log("  sha256: " + manifest.sha256);
-  console.log("  count:  " + manifest.count + " (" + unknown + " UNKNOWN)");
-  console.log("  manifest updated: benchmarks/sealed/manifest.json");
+  console.log("  file:     " + SET);
+  console.log("  sha256:   " + manifest.sha256);
+  console.log("  count:    " + manifest.count + " (" + unknown + " UNKNOWN)");
+  // The real path, not the repo-relative one it usually is. This line used to
+  // print the fixed string `benchmarks/sealed/manifest.json` while writing
+  // wherever `HARNESS_SEALED_MANIFEST` pointed, so a probe run read as if it had
+  // re-sealed the committed lock. A report that names the wrong file is the same
+  // class of bug as a converter that drops a field.
+  console.log("  manifest: " + MANIFEST);
   process.exit(0);
 }
 
@@ -219,30 +224,6 @@ if (cmd === "check") {
   const lex = await Bun.file(path.join(REPO, "core/lexicon.json")).json();
   const gate = loaded.manifest.gate;
 
-  type Row = { id: string; text: string; expect: string; got: string | null; clarify: boolean; confidence: string; ok: boolean };
-  const rows: Row[] = [];
-  for (const c of loaded.set.cases) {
-    const r = classify(c.text, lex) as any;
-    const accepted = c.accept ?? [c.expect];
-    let ok: boolean;
-    if (c.expect === "UNKNOWN") {
-      // "I do not know" counts when the classifier declines or asks, and never
-      // when it names a category with confidence.
-      ok = r.category === null || r.clarify === true;
-    } else {
-      ok = r.category !== null && accepted.includes(r.category);
-    }
-    rows.push({ id: c.id, text: c.text, expect: c.expect!, got: r.category, clarify: !!r.clarify, confidence: r.confidence, ok });
-  }
-
-  const correct = rows.filter((r) => r.ok).length;
-  const total = rows.length;
-  const accuracy = correct / total;
-
-  // A structural mismatch is not a low score: it means the set is not the one
-  // the manifest describes, so the gate has nothing to stand on. The judgment is
-  // the same function `seal` runs before writing, so a set that seals is a set
-  // that can be scored.
   const validExpects = validExpectsFrom(lex);
   const problems = sealProblems(loaded.set, loaded.manifest, validExpects);
   if (problems.length > 0) {
@@ -253,6 +234,29 @@ if (cmd === "check") {
     }
     process.exit(4);
   }
+
+  const rows = judge(loaded.set.cases, (text) => classify(text, lex) as any);
+  const shape = setShape(loaded.set.cases);
+
+  const correct = rows.filter((r) => r.ok).length;
+  const total = rows.length;
+  const accuracy = correct / total;
+
+  // Two numbers for the unknown slots, never one. The first says whether the
+  // classifier understood the sentence; the second says whether it put the user
+  // at risk by guessing. A classifier that declines on everything scores full on
+  // the second and zero on the first, which is exactly what the pair is for.
+  const unknownRows = rows.filter((r) => r.expect === "UNKNOWN");
+  const unknownRight = unknownRows.filter((r) => r.ok).length;
+  const unknownAsked = unknownRows.filter((r) => r.asked).length;
+
+  // A miss that came with a question is cheaper than a confident wrong label:
+  // the user can fix the first by typing one more sentence. Reported apart so a
+  // failure the system would have caught is never mixed in with one it would not.
+  const misses = rows.filter((r) => !r.ok);
+  const missUnderspecified = misses.filter((m) => m.unknown_kind === "underspecified").length;
+  const missOutOfScope = misses.filter((m) => m.unknown_kind === "out_of_scope").length;
+  const missWrongCategory = misses.length - missUnderspecified - missOutOfScope;
 
   const pass = correct >= gate.minCorrect;
   const byCategory: Record<string, { n: number; ok: number }> = {};
@@ -267,7 +271,18 @@ if (cmd === "check") {
     console.log(JSON.stringify({
       verdict: pass ? "PASS" : "FAIL",
       correct, total, accuracy, gate, byCategory,
-      misses: rows.filter((r) => !r.ok).map((r) => ({ id: r.id, expect: r.expect, got: r.got, confidence: r.confidence, clarify: r.clarify })),
+      unknown: { right: unknownRight, asked: unknownAsked, n: unknownRows.length },
+      misses: {
+        total: misses.length,
+        wrongCategory: missWrongCategory,
+        underspecified: missUnderspecified,
+        outOfScope: missOutOfScope,
+      },
+      shape,
+      missRows: misses.map((r) => ({
+        id: r.id, expect: r.expect, got: r.got, confidence: r.confidence,
+        clarify: r.clarify, unknown_kind: r.unknown_kind ?? null,
+      })),
       sha256: loaded.manifest.sha256,
     }, null, 2));
     process.exit(pass ? 0 : 1);
@@ -276,12 +291,30 @@ if (cmd === "check") {
   console.log((pass ? "PASS" : "FAIL") + "  " + correct + "/" + total + "  (" + Math.round(accuracy * 100) + "%)  gate " + gate.minCorrect + "/" + gate.total);
   console.log("");
   for (const [k, v] of Object.entries(byCategory).sort()) console.log("  " + k.padEnd(12) + v.ok + "/" + v.n);
-  const misses = rows.filter((r) => !r.ok);
+
+  if (unknownRows.length) {
+    console.log("");
+    console.log("UNKNOWN — two numbers, never one:");
+    console.log("  " + unknownRight + "/" + unknownRows.length + "  named no category (understood the text)");
+    console.log("  " + unknownAsked + "/" + unknownRows.length + "  asked a question (did not guess)");
+  }
+
   if (misses.length) {
     console.log("");
-    console.log("misses:");
-    for (const m of misses) console.log("  " + m.id + "  " + m.expect + " -> " + (m.got ?? "null") + "  [" + m.confidence + "]");
+    console.log("misses: " + misses.length + "  (wrong category " + missWrongCategory + " · underspecified " + missUnderspecified + " · out of scope " + missOutOfScope + ")");
+    for (const m of misses) {
+      const kind = m.unknown_kind ? " [" + m.unknown_kind + "]" : "";
+      console.log("  " + m.id + "  " + m.expect + " -> " + (m.got ?? "null") + "  [" + m.confidence + "]" + kind);
+    }
   }
+
+  if (shape.withAccept || Object.keys(shape.unknownKind).length) {
+    console.log("");
+    console.log("shape — how wide the set's escape hatches are:");
+    console.log("  " + shape.withAccept + "/" + total + "  slots accept a second label");
+    for (const [k, v] of Object.entries(shape.unknownKind).sort()) console.log("  " + String(v).padStart(2) + "  UNKNOWN slots typed " + k);
+  }
+
   console.log("");
   console.log("scored against sha256 " + String(loaded.manifest.sha256).slice(0, 16) + "\u2026");
   process.exit(pass ? 0 : 1);
