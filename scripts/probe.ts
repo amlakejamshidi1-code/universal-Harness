@@ -26,7 +26,7 @@
  */
 
 import path from "node:path";
-import { mkdirSync, rmSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import {
   makeRunId, parseEngineLine, stepVerdict, summarize, violations,
   appendEvents, readRun, ceilingFor, type LedgerEvent, type Budget, type Level,
@@ -184,6 +184,26 @@ if (sandboxed) {
     const src = path.join(REPO, rel);
     if (!existsSync(src)) continue;
     sandboxArgs.push("--bind-ro", src + ":" + path.join(ws, rel));
+  }
+  // The workdir guard is named by its ABSOLUTE path in the gitignored config
+  // layer, and the engine looks for it there. Inside the namespace that path does
+  // not exist — the repo is only bound under the workspace — so the engine
+  // silently falls back to its default shell and the guard never runs. A probe
+  // that ran with the guard "wired" would be measuring an unguarded engine and
+  // reporting PASS. Two things are needed, and both were measured:
+  //
+  //   1. the guard file, bound at its own absolute path so the layer's value
+  //      resolves;
+  //   2. the layer itself, inside the workspace — the engine discovers config
+  //      per directory, and without it the workspace has no `shell` key at all.
+  const guard = path.join(REPO, "scripts", "pwd-guard.ts");
+  if (existsSync(guard)) sandboxArgs.push("--bind-ro", guard + ":" + guard);
+  const layer = path.join(REPO, ".opencode", "opencode.jsonc");
+  if (existsSync(layer) && existsSync(guard)) {
+    // The bind target is inside the disposable workspace, so this is a copy, not
+    // a read-only mount: the run owns its config and the repo's file is untouched.
+    mkdirSync(path.join(ws, ".opencode"), { recursive: true });
+    writeFileSync(path.join(ws, ".opencode", "opencode.jsonc"), readFileSync(layer));
   }
 }
 sandboxArgs.push("--", "--standalone", ...engineArgs);

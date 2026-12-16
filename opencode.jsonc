@@ -82,4 +82,26 @@
 
   "formatter": true,
   "subagent_depth": 1
+
+  // ── The working-directory boundary is NOT here ─────────────────────────
+  // Permission rules match the command TEXT, so `workdir` is invisible to all of
+  // them: `workdir: "/tmp"` with `printf > f` writes outside the project and
+  // matches no rule above (measured, phase-2 report §7.2). The engine calls the
+  // executable named by its `shell` key as `<shell> -c <command>` with PWD set to
+  // the tool's workdir, so that key is the only place WHERE a command runs is
+  // observable.
+  //
+  // It is not written here, and that is deliberate. Measured 2026-12-16:
+  //   - a RELATIVE path is silently ignored — the background service has a
+  //     different CWD, so the engine falls back to its default shell and the
+  //     guard never runs, with no error anywhere. A `"shell"` line here looked
+  //     installed and was decoration.
+  //   - `$HOME`, `${HOME}` and `~` are not expanded; only a literal absolute
+  //     path works.
+  // An absolute path contains this machine's user name, so it cannot live in a
+  // public repository. `bun scripts/install-gate.ts` writes it to the gitignored
+  // `.opencode/opencode.jsonc` layer, which the engine merges over this file.
+  //
+  // Boundary, not sandbox: `cd /tmp` inside the project still leaves it. That is
+  // what scripts/sandbox.ts (bwrap) is for, and it is the default for probes.
 }

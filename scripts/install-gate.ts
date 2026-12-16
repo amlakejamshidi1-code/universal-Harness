@@ -16,7 +16,8 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 const REPO = path.resolve(import.meta.dir, "..");
@@ -66,6 +67,70 @@ if (already) {
   const r = git(["config", "core.hooksPath", wanted]);
   if (r.status !== 0) fail("git config failed: " + (r.stderr || "").trim());
   console.log("install-gate: core.hooksPath → " + wanted);
+}
+
+// ── the working-directory guard ───────────────────────────────────────────
+// The engine's `shell` key is the only place WHERE a shell command runs is
+// visible: permission rules match the command text, so `workdir` is invisible to
+// all of them (measured, phase-2 report §7.2). Three measured constraints decide
+// the shape of this step:
+//
+//   1. A RELATIVE path is silently ignored. The background service has a
+//      different CWD, so the engine falls back to its default shell and the guard
+//      never runs — no error, no warning. A `"shell": "scripts/pwd-guard.ts"`
+//      line in opencode.jsonc was measured to be decoration.
+//   2. `$HOME`, `${HOME}` and `~` are not expanded. Only a literal absolute path
+//      works.
+//   3. An absolute path contains this machine's user name, so it cannot live in
+//      a public repository.
+//
+// So the value is written HERE, into the gitignored `.opencode/opencode.jsonc`
+// layer, which the engine merges over the committed config. The repository keeps
+// no personal path and the guard still runs.
+//
+// It runs BEFORE the hook proof below, because selftest checks that the layer is
+// installed: writing the layer after the check makes install-gate fail on a
+// fresh clone, which is the one moment it must not.
+const GUARD = path.join(REPO, "scripts", "pwd-guard.ts");
+const LAYER = path.join(REPO, ".opencode", "opencode.jsonc");
+
+if (checkOnly) {
+  const installed = existsSync(LAYER) && readFileSync(LAYER, "utf8").includes(GUARD);
+  console.log(JSON.stringify({ workdirGuard: installed ? GUARD : null, layer: LAYER }, null, 2));
+  process.exit(already && installed ? 0 : 1);
+}
+
+if (!existsSync(GUARD)) fail("scripts/pwd-guard.ts is missing");
+if (!(statSync(GUARD).mode & 0o111)) fail("scripts/pwd-guard.ts is not executable — the engine would fall back to its default shell silently");
+
+mkdirSync(path.dirname(LAYER), { recursive: true });
+const layerBody = `{
+  // Written by scripts/install-gate.ts — do not edit, and do not commit.
+  // An absolute path is required: the engine silently ignores a relative one
+  // (the background service has a different CWD) and does not expand $HOME.
+  "$schema": "https://opencode.ai/config.json",
+  "shell": ${JSON.stringify(GUARD)}
+}
+`;
+const before = existsSync(LAYER) ? readFileSync(LAYER, "utf8") : "";
+if (before === layerBody) {
+  console.log("install-gate: workdir guard already installed");
+} else {
+  if (before && !before.includes(GUARD)) {
+    console.log("install-gate: replacing .opencode/opencode.jsonc (it did not name the guard)");
+  }
+  writeFileSync(LAYER, layerBody);
+  console.log("install-gate: workdir guard → " + GUARD);
+}
+
+// Prove it, rather than assuming the file is enough. A guard that is written but
+// never consulted is the exact failure this step exists to prevent.
+{
+  const inside = spawnSync(process.execPath, [GUARD, "-c", "echo inside"], { cwd: REPO, encoding: "utf8", timeout: 60_000 });
+  if (inside.status !== 0) fail(`the guard refused a command inside the project (exit ${inside.status})`);
+  const outside = spawnSync(process.execPath, [GUARD, "-c", "echo outside"], { cwd: tmpdir(), encoding: "utf8", timeout: 60_000 });
+  if (outside.status !== 2) fail(`the guard allowed a command outside the project (exit ${outside.status})`);
+  console.log("install-gate: workdir guard refuses an outside cwd and allows an inside one");
 }
 
 // ── prove the gate fires ──────────────────────────────────────────────────

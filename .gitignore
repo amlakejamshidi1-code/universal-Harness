@@ -16,3 +16,7 @@ node_modules/
 # Raw probe transcripts: a session dump carries absolute paths and whatever the
 # agent read. The probe script and its README stay; the dumps do not.
 probes/**/out-*.txt
+
+# The workdir guard layer: written per machine by scripts/install-gate.ts,
+# because the engine needs a literal absolute path and that carries a user name.
+.opencode/opencode.jsonc

@@ -15,6 +15,7 @@
 import path from "node:path";
 import { existsSync, readFileSync, statSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { classify } from "./lib/classify-core.ts";
 import { decide, applyAnswer, recordRemainingAssumptions, rank, type Bank } from "./lib/discovery-core.ts";
 import { renderBlueprint } from "./lib/blueprint-core.ts";
@@ -514,6 +515,60 @@ await check("schema: an id cannot walk out of the projects directory", () => {
   const unsafe = ["../x", "/etc/passwd", "a/b", "a\\b", "", "a\0b"];
   for (const id of unsafe) if (isSafeId(id)) return `isSafeId accepted ${JSON.stringify(id)}`;
   if (!isSafeId("crm-املاک")) return "isSafeId rejected a legitimate Persian id";
+  return true;
+});
+
+// ── the working-directory boundary ────────────────────────────────────────
+// The engine's permission rules match the command TEXT, so `workdir` is invisible
+// to every one of them: `workdir: "/tmp"` with `printf > f` wrote outside the
+// project and matched nothing (phase-2 report §7.2). The guard is wired through
+// the engine's `shell` key, which is the only place PWD is observable.
+//
+// The deep cases — refusal naming, nested folders, exit-code passthrough, the
+// real engine driving it — live in probes/step-3.5/run.ts. These two hold the
+// wiring, because a guard nobody wired is a file that never runs.
+//
+// The wiring lives in the gitignored `.opencode/opencode.jsonc` layer, not in
+// the committed config: the engine requires a literal absolute path, does not
+// expand `$HOME`, and silently ignores a relative one (measured 2026-12-16 — a
+// `"shell": "scripts/pwd-guard.ts"` line in opencode.jsonc never ran the guard
+// at all). An absolute path carries a user name, so it cannot be committed.
+
+await check("workdir: the installed layer names the guard with an absolute path", () => {
+  const layer = path.join(here, "..", ".opencode", "opencode.jsonc");
+  if (!existsSync(layer)) return "no .opencode/opencode.jsonc — run: bun scripts/install-gate.ts";
+  const shell = readFileSync(layer, "utf8").match(/"shell"\s*:\s*"([^"]*)"/)?.[1];
+  if (!shell) return "the layer has no shell key — workdir is unguarded again";
+  if (!shell.includes("pwd-guard")) return `shell names ${shell}, not the guard`;
+  // A path under "Opencode Projects" legitimately contains a space. What must be
+  // rejected is a command line (`path -x`), which the engine does not split.
+  if (/\s+-\S/.test(shell)) return "the value looks like a command line; the engine does not split it, so nothing runs";
+  // A relative path is the exact trap this check exists for: the engine ignores
+  // it silently and falls back to its default shell.
+  if (!path.isAbsolute(shell)) return `relative path: the engine ignores it silently, so the guard never runs`;
+  if (!existsSync(shell)) return `the guard is missing: ${shell}`;
+  if (!(statSync(shell).mode & 0o111)) return "the guard is not executable — the engine falls back to its default shell silently";
+  return true;
+});
+
+await check("workdir: the committed config carries no personal absolute path", () => {
+  // The other half of the same decision. A `"shell"` line in the committed file
+  // would either be relative (and ignored) or absolute (and leak a user name
+  // into a public repository). Neither is acceptable, so the key must be absent.
+  const raw = readFileSync(path.join(here, "../opencode.jsonc"), "utf8");
+  const shell = raw.match(/"shell"\s*:\s*"([^"]*)"/)?.[1];
+  if (shell) return `opencode.jsonc carries shell=${shell}; it belongs in the gitignored layer`;
+  return true;
+});
+
+await check("workdir: the guard refuses a cwd outside the project and allows one inside", () => {
+  const guard = path.join(here, "..", "scripts", "pwd-guard.ts");
+  if (!existsSync(guard)) return "scripts/pwd-guard.ts is missing";
+  const inside = spawnSync(process.execPath, [guard, "-c", "echo in"], { cwd: path.join(here, ".."), encoding: "utf8" });
+  if (inside.status !== 0) return `refused a command inside the project (exit ${inside.status})`;
+  const outside = spawnSync(process.execPath, [guard, "-c", "echo out"], { cwd: tmpdir(), encoding: "utf8" });
+  if (outside.status !== 2) return `allowed a command outside the project (exit ${outside.status})`;
+  if (!/REFUSED/.test((outside.stdout ?? "") + (outside.stderr ?? ""))) return "refused without saying why";
   return true;
 });
 

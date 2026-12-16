@@ -18,13 +18,14 @@
 
 ```bash
 bun scripts/install-gate.ts --check # installed: true، هر دو قلاب اجراپذیر
-bun scripts/selftest.ts         # PASS 53/53
+bun scripts/selftest.ts         # PASS 56/56
 bun scripts/permissions-audit.ts # OK 21 resolved rules, all 11 effect probes hold
 bun probes/step-1.1/run.ts       # ALL PASS (چهار حالت)
 bun probes/step-1.2/run.ts       # ALL PASS 6/6  (دیوار sandbox)
 bun probes/step-3.0/run.ts       # ALL PASS 35/35 (نقشه از پرونده)
 bun probes/step-3.2/run.ts       # ALL PASS 35/35 (سند نامعتبر رد می‌شود)
 bun probes/step-6/run.ts         # ALL PASS 21/21 (گارد مجموعهٔ قفل‌شده)
+bun probes/step-3.5/run.ts       # ALL PASS 13/13 (مرز دایرکتوری کاری؛ با --with-engine: 18/18)
 bun scripts/validate-state.ts --all  # OK 2/2 پرونده معتبر
 ```
 
@@ -71,7 +72,7 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 
 ## گام ۳.۲ — سند نامعتبر حالا رد می‌شود
 
-`templates/state.schema.json` یک توصیف متنی بود با کلیدهای `fields` و `isolation`. هیچ‌چیز آن را نمی‌خواند، پس هیچ سند نامعتبری رد نمی‌شد.
+`templates/state.schema.json` یک توصیف متنی بود با کلید‌های `fields` و `isolation`. هیچ‌چیز آن را نمی‌خواند، پس هیچ سند نامعتبری رد نمی‌شد.
 
 ```
 نویسنده    saveState اعتبارسنجی می‌کند و InvalidRecordError می‌دهد — نه خواننده
@@ -137,7 +138,11 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 
 - **نسخهٔ موتور یک منبع دارد: `core/engine.json`.** قبلش سه جا سه چیز می‌گفت و `core/budget.json` روی `0.0.0-dev-1428` اندازه‌گیری‌شده بود که **نصب نیست**. الان `sandbox.ts` و `probe.ts` از manifest می‌خوانند، و سه چک در `selftest` جلوی برگشتنش را می‌گیرد (`engine: no script hardcodes a version`).
 
-- **`workdir` دیگر سوراخ نیست، ولی مرز متنی است نه sandbox.** `opencode.jsonc` هنوز `*Opencode Projects*` و `*../*` را به‌صورت متن می‌گیرد — این خط اول است. خط واقعی `bwrap` است که حالا پیش‌فرض اجرا است.
+- **`workdir` بسته شد — با مرز، نه sandbox.** مسیر فرار در `workdir` بود و هیچ قاعدهٔ permission آن را نمی‌دید (گزارش فاز ۲ §۷.۲). حالا `scripts/pwd-guard.ts` از کلید `shell` موتور استفاده می‌کند و `PWD` را می‌بیند؛ `workdir` بیرون ریشه با کد ۲ رد می‌شود. مرز است نه sandbox: `cd /tmp` از داخل پروژه هنوز بیرون می‌رود — آن کار `bwrap` است.
+
+- **کلید `shell` سه تلهٔ بی‌صدا دارد و هر سه هزینه شدند.** (۱) مسیر **نسبی** بی‌صدا نادیده گرفته می‌شود — سرویس پس‌زمینه `CWD` دیگری دارد، موتور به شل پیش‌فرض برمی‌گردد و گارد هرگز اجرا نمی‌شود. (۲) بدون بیت اجرا همان fail-open رخ می‌دهد. (۳) `$HOME`، `${HOME}` و `~` باز نمی‌شوند. پس مقدار در `.opencode/opencode.jsonc` (در `.gitignore`) نوشته می‌شود، با مسیر مطلق، و `bun scripts/install-gate.ts` می‌سازدش. `opencode.jsonc` عمداً هیچ کلید `shell` ندارد.
+
+- **داخل namespace، گارد بی‌صدا خاموش می‌شد.** مسیر مطلق گارد آنجا وجود ندارد، پس موتور به شل پیش‌فرض برمی‌گردد و پروبِ «گارد وصل است» موتورِ بی‌گارد را سبز می‌کند. `probe.ts` حالا هم فایل گارد را در مسیر مطلقش bind می‌کند و هم لایه را داخل workspace می‌گذارد — بدون دومی، `workdir: /tmp` داخل sandbox واقعاً دور زده شد.
 
 - **`input` تنها معیار توکن نیست.** یک اجرا ۱۸٬۱۳۰ با ۶٬۷۷۲ کش داد، اجرای دیگر ۳۰٬۱۰۹ بدون کش. پرامپت یکی بود. **فقط `input + cache.read` قابل مقایسه است** — سه اندازه‌گیری اول این پروژه با معیار غلط انجام شد.
 
@@ -149,7 +154,7 @@ bun scripts/blueprint.ts <id> --dry-run  → فقط نمایش
 
 - **`selftest` الان دروازه دارد.** `core.hooksPath = .githooks`؛ `pre-commit` و `pre-push` هر دو `selftest` را اجرا می‌کنند. کلون تازه تا `bun scripts/install-gate.ts` را اجرا نکند، چک `gate: git is pointed at the project hooks` قرمز است — که حالت درست است، نه «مشکلی نیست». `--no-verify` از `pre-commit` می‌گذرد ولی `pre-push` جلویش را می‌گیرد.
 
-- **`templates/state.schema.json` الان یک JSON Schema واقعی است** (`JSON Schema 2020-12`، ۲۳ فیلد اجباری). تا گام ۳.۲ یک توصیف متنی با کلیدهای `fields` و `isolation` بود و هیچ‌چیز آن را نمی‌خواند. دو انحراف عمدی: `constraints` **شیء** است نه آرایه (قالب قدیمی غلط می‌گفت)، و ریشه `additionalProperties: true` دارد چون پرونده‌های واقعی `greenfield` و `requirements` را می‌نویسند که `ProjectState` اعلام نکرده. سخت‌گیرتر کردنش یعنی رد کردن پرونده‌ای که برای توصیفش نوشته‌شده.
+- **`templates/state.schema.json` الان یک JSON Schema واقعی است** (`JSON Schema 2020-12`، ۲۳ فیلد اجباری). تا گام ۳.۲ یک توصیف متنی با کلید‌های `fields` و `isolation` بود و هیچ‌چیز آن را نمی‌خواند. دو انحراف عمدی: `constraints` **شیء** است نه آرایه (قالب قدیمی غلط می‌گفت)، و ریشه `additionalProperties: true` دارد چون پرونده‌های واقعی `greenfield` و `requirements` را می‌نویسند که `ProjectState` اعلام نکرده. سخت‌گیرتر کردنش یعنی رد کردن پرونده‌ای که برای توصیفش نوشته‌شده.
 
 - **`scripts/blueprint.ts` هست و از پرونده می‌خواند.** شانزده بخش spec §۶؛ جای خالی `(نامشخص)` می‌ماند. سه منبع قبلاً سه عدد می‌گفتند (۱۶ spec، ۱۲ گزارش فاز ۳، ۱۳ دستور) — spec مرجع شد. **`--force` لازم است** برای بازنویسی، چون نقشه ممکن است ویرایش دستی داشته باشد.
 
