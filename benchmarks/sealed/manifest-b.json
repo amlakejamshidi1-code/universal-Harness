@@ -1,0 +1,37 @@
+{
+  "$comment": "The SECOND lock: the independent yardstick written by the principal on 2026-12-16, before any lexicon change. It exists so the first set (manifest.json) stays a measurement instead of becoming training data. Same shape, different sentences, zero overlap.",
+  "version": 1,
+  "set": "sealed-40-b.json",
+  "location": "outside the repository (owner-only)",
+  "status": "SEALED",
+  "sha256": "5e33ddcfae0bd836bf97cac0f72100b32e5cd5af6b660f55ff879b626abc01cf",
+  "count": 40,
+  "histogram": {
+    "software": 5,
+    "learning": 5,
+    "research": 5,
+    "planning": 5,
+    "business": 4,
+    "technical": 4,
+    "writing": 4,
+    "data": 4,
+    "UNKNOWN": 4
+  },
+  "planned": {
+    "software": 5,
+    "learning": 5,
+    "research": 5,
+    "planning": 5,
+    "business": 4,
+    "technical": 4,
+    "writing": 4,
+    "data": 4,
+    "UNKNOWN": 4
+  },
+  "gate": {
+    "minAccuracy": 0.8,
+    "total": 40,
+    "minCorrect": 32
+  },
+  "sealedAt": "2026-12-16T04:44:30.967Z"
+}
